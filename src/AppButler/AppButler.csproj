@@ -8,8 +8,7 @@
     <AssemblyName>AppButler</AssemblyName>
     <RootNamespace>AppButler</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <ApplicationManifest Condition="'$(RequireElevation)' == 'false'">app.asInvoker.manifest</ApplicationManifest>
-    <ApplicationManifest Condition="'$(RequireElevation)' != 'false'">app.manifest</ApplicationManifest>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>

@@ -13,6 +13,7 @@ public sealed class AppPaths
     public string SettingsFile => Path.Combine(DataDir, "settings.json");
     public string StateFile => Path.Combine(DataDir, "state.json");
     public string HistoryFile => Path.Combine(DataDir, "history.json");
+    public string CustomSourcesFile => Path.Combine(DataDir, "custom-sources.json");
     public string IconsDir => Path.Combine(DataDir, "icons");
     public string DownloadsDir => Path.Combine(DataDir, "downloads");
     public string JobsDir => Path.Combine(DataDir, "jobs");

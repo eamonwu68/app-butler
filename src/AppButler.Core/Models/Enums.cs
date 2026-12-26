@@ -19,6 +19,8 @@ public enum InstallSourceKind
     Official = 1,
     WingetManifest = 2,
     WingetCli = 3,
+    CustomWeb = 4,
+    SystemUninstaller = 5,
 }
 
 public enum UpdateOutcome
@@ -27,4 +29,10 @@ public enum UpdateOutcome
     Warning = 1,
     Failed = 2,
     Cancelled = 3,
+}
+
+public enum OperationKind
+{
+    Update = 0,
+    Uninstall = 1,
 }

@@ -56,6 +56,10 @@ public interface IWingetClient
         string version,
         CancellationToken cancellationToken = default,
         Action<string>? onOutput = null);
+    Task<WingetCommandResult> UninstallAsync(
+        string packageId,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null);
 }
 
 public sealed class WingetClient : IWingetClient
@@ -154,6 +158,28 @@ public sealed class WingetClient : IWingetClient
             args,
             null,
             TimeSpan.FromMinutes(20),
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
+        return new WingetCommandResult(result.ExitCode, result.CombinedOutput, result.TimedOut);
+    }
+
+    public async Task<WingetCommandResult> UninstallAsync(
+        string packageId,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        if (!IsAvailable)
+        {
+            return new WingetCommandResult(-1, "未找到 winget。", false);
+        }
+
+        var args = "uninstall --id \"" + packageId.Replace("\"", string.Empty) + "\" --exact --silent" +
+                   " --accept-source-agreements --disable-interactivity";
+        var result = await ProcessRunner.RunAsync(
+            _executablePath!,
+            args,
+            null,
+            TimeSpan.FromMinutes(15),
             cancellationToken,
             onOutput).ConfigureAwait(false);
         return new WingetCommandResult(result.ExitCode, result.CombinedOutput, result.TimedOut);

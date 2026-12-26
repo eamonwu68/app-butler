@@ -29,6 +29,11 @@ public sealed class MainViewModel : ObservableObject
     private readonly IAppScanner _scanner;
     private readonly IUpdateChecker _checkService;
     private readonly IUpdateRunner _updateRunner;
+    private readonly CustomSourceRegistry _customSources;
+    private readonly WebPageSniffer _webSniffer;
+    private readonly DeepSeekClient _aiClient;
+    private readonly AiOptionsProvider _aiOptionsProvider;
+    private readonly IAppUninstaller _uninstaller;
     private readonly AppSettings _settings;
     private readonly DispatcherTimer _checkTimer;
     private readonly DispatcherTimer _toastTimer;
@@ -41,6 +46,9 @@ public sealed class MainViewModel : ObservableObject
     private bool _initialized;
     private bool _isChecking;
     private bool _isApplying;
+    private bool _isUninstalling;
+    private AppItemViewModel? _pendingUninstall;
+    private string _uninstallStatusText = string.Empty;
     private string _checkStatus = string.Empty;
     private string _appFilter = "All";
     private string _historyFilter = "All";
@@ -59,6 +67,14 @@ public sealed class MainViewModel : ObservableObject
     private string _toastGlyph = "\uE946";
     private string _toastBackground = "#14231E";
     private bool _isToastVisible;
+    private string _customSourceUrlInput = string.Empty;
+    private CustomWebSource? _selectedCustomSource;
+    private bool _isSniffingSource;
+    private string _sniffStatusText = string.Empty;
+    private string _aiApiKey = string.Empty;
+    private string _aiApiKeyDraft = string.Empty;
+    private string _aiStatusText = "尚未测试连接。";
+    private bool _isTestingAi;
 
     public MainViewModel(
         AppPaths paths,
@@ -67,7 +83,12 @@ public sealed class MainViewModel : ObservableObject
         HistoryStore historyStore,
         IAppScanner scanner,
         IUpdateChecker checkService,
-        IUpdateRunner updateRunner)
+        IUpdateRunner updateRunner,
+        CustomSourceRegistry customSources,
+        WebPageSniffer webSniffer,
+        DeepSeekClient aiClient,
+        AiOptionsProvider aiOptionsProvider,
+        IAppUninstaller uninstaller)
     {
         _paths = paths;
         _settingsStore = settingsStore;
@@ -76,6 +97,11 @@ public sealed class MainViewModel : ObservableObject
         _scanner = scanner;
         _checkService = checkService;
         _updateRunner = updateRunner;
+        _customSources = customSources;
+        _webSniffer = webSniffer;
+        _aiClient = aiClient;
+        _aiOptionsProvider = aiOptionsProvider;
+        _uninstaller = uninstaller;
         _settings = _settingsStore.Load();
         try
         {
@@ -87,6 +113,9 @@ public sealed class MainViewModel : ObservableObject
         }
 
         IsElevated = ElevationHelper.IsAdministrator();
+        _aiApiKey = SecretProtector.Unprotect(_settings.DeepSeekApiKeyProtected);
+        _aiApiKeyDraft = _aiApiKey;
+        _aiOptionsProvider.Update(GetAiOptions());
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.8) };
         _toastTimer.Tick += (_, _) =>
         {
@@ -105,6 +134,7 @@ public sealed class MainViewModel : ObservableObject
     public ObservableCollection<AppItemViewModel> Apps { get; } = new();
     public ObservableCollection<UpdateItemViewModel> UpdateItems { get; } = new();
     public ObservableCollection<UpdateItemViewModel> DashboardUpdates { get; } = new();
+    public ObservableCollection<AppItemViewModel> ExcludedApps { get; } = new();
     public ObservableCollection<HistoryItemViewModel> HistoryItems { get; } = new();
     public ObservableCollection<HistoryItemViewModel> RecentHistory { get; } = new();
 
@@ -122,12 +152,22 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand OpenUrlCommand { get; private set; } = null!;
     public RelayCommand ExportHistoryCommand { get; private set; } = null!;
     public RelayCommand CopyHistoryLogCommand { get; private set; } = null!;
+    public RelayCommand RequestUninstallCommand { get; private set; } = null!;
+    public AsyncRelayCommand ConfirmUninstallCommand { get; private set; } = null!;
+    public RelayCommand CancelUninstallCommand { get; private set; } = null!;
+    public RelayCommand ToggleExclusionCommand { get; private set; } = null!;
+    public RelayCommand ExcludeUpdateCommand { get; private set; } = null!;
+    public RelayCommand RestoreUpdateCommand { get; private set; } = null!;
+    public RelayCommand OpenBingSearchCommand { get; private set; } = null!;
+    public AsyncRelayCommand SniffCustomSourceCommand { get; private set; } = null!;
+    public AsyncRelayCommand RemoveCustomSourceCommand { get; private set; } = null!;
+    public AsyncRelayCommand SaveAiSettingsCommand { get; private set; } = null!;
 
     private void InitializeCommands()
     {
         NavigateCommand = new RelayCommand(parameter => Navigate(parameter as string));
         CheckUpdatesCommand = new AsyncRelayCommand(() => CheckUpdatesAsync(true), () => IsIdle, OnCommandError);
-        SelectAllCommand = new RelayCommand(ToggleSelectAll, () => !IsChecking && !IsApplying && UpdateItems.Count > 0);
+        SelectAllCommand = new RelayCommand(ToggleSelectAll, () => IsIdle && UpdateItems.Count > 0);
         UpdateSelectedCommand = new AsyncRelayCommand(UpdateSelectedAsync, CanUpdateSelected, OnCommandError);
         CheckSelectedAppCommand = new AsyncRelayCommand(CheckSelectedAppAsync, () => IsIdle && SelectedApp is not null, OnCommandError);
         CloseAppDrawerCommand = new RelayCommand(() => SelectedApp = null);
@@ -138,6 +178,16 @@ public sealed class MainViewModel : ObservableObject
         OpenUrlCommand = new RelayCommand(parameter => OpenUrl(parameter as string));
         ExportHistoryCommand = new RelayCommand(ExportHistory, () => _allHistory.Count > 0);
         CopyHistoryLogCommand = new RelayCommand(CopySelectedHistoryLog, () => SelectedHistory is not null);
+        RequestUninstallCommand = new RelayCommand(RequestUninstall, parameter => IsIdle && (parameter is AppItemViewModel || SelectedApp is not null));
+        ConfirmUninstallCommand = new AsyncRelayCommand(ConfirmUninstallAsync, () => IsIdle && PendingUninstall is not null, OnCommandError);
+        CancelUninstallCommand = new RelayCommand(CancelUninstall, () => !IsUninstalling);
+        ToggleExclusionCommand = new RelayCommand(ToggleExclusion, parameter => IsIdle && parameter is AppItemViewModel);
+        ExcludeUpdateCommand = new RelayCommand(ExcludeUpdate, parameter => IsIdle && parameter is UpdateItemViewModel);
+        RestoreUpdateCommand = new RelayCommand(RestoreUpdate, parameter => IsIdle && parameter is AppItemViewModel);
+        OpenBingSearchCommand = new RelayCommand(OpenBingSearch, parameter => (parameter as AppItemViewModel ?? SelectedApp) is not null);
+        SniffCustomSourceCommand = new AsyncRelayCommand(SniffAndSaveCustomSourceAsync, () => IsIdle && SelectedApp is not null && !IsSniffingSource, OnCommandError);
+        RemoveCustomSourceCommand = new AsyncRelayCommand(RemoveCustomSourceAsync, () => IsIdle && SelectedApp is not null && _selectedCustomSource is not null, OnCommandError);
+        SaveAiSettingsCommand = new AsyncRelayCommand(SaveAndTestAiAsync, () => !IsTestingAi, OnCommandError);
     }
 
     // ── Navigation ──────────────────────────────────────────────────────────────
@@ -183,14 +233,21 @@ public sealed class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(CurrentNav));
             return;
         }
+        if (IsUninstalling && key != CurrentNav)
+        {
+            ShowToast("正在静默卸载应用，请稍候…", ToastKind.Info);
+            OnPropertyChanged(nameof(CurrentNav));
+            return;
+        }
 
+        PendingUninstall = null;
         SelectedApp = null;
         SelectedHistory = null;
         SetCurrentNav(key);
         (PageTitle, PageSubtitle) = key switch
         {
             "Apps" => ("我的应用", "已发现的 Win32 桌面应用与版本状态"),
-            "Updates" => ("可用更新", "只升级你确认的应用，其余保持原样"),
+            "Updates" => ("可用更新", "按版本差距优先排列，只升级你确认的应用"),
             "History" => ("更新记录", "每一次下载、校验与安装都有迹可循"),
             "Settings" => ("设置", "检查节奏、启动方式与数据位置"),
             _ => ("概览", "今天也保持从容，更新交给应用管家"),
@@ -224,18 +281,51 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    public bool IsIdle => !IsChecking && !IsApplying;
+    public bool IsIdle => !IsChecking && !IsApplying && !IsUninstalling;
     public bool IsApplyOverlayVisible => IsApplying;
+    public bool IsUninstalling
+    {
+        get => _isUninstalling;
+        private set
+        {
+            if (SetProperty(ref _isUninstalling, value))
+            {
+                OnPropertiesChanged(nameof(IsIdle), nameof(CanCancelUninstall), nameof(ConfirmUninstallLabel),
+                    nameof(CanConfirmUninstall), nameof(IsUninstallInProgress));
+                NotifyCommandStates();
+            }
+        }
+    }
+
+    public AppItemViewModel? PendingUninstall
+    {
+        get => _pendingUninstall;
+        private set
+        {
+            if (SetProperty(ref _pendingUninstall, value))
+            {
+                OnPropertiesChanged(nameof(IsUninstallOverlayVisible), nameof(CanConfirmUninstall));
+                NotifyCommandStates();
+            }
+        }
+    }
+
+    public bool IsUninstallOverlayVisible => PendingUninstall is not null;
+    public bool IsUninstallInProgress => IsUninstalling;
+    public bool CanCancelUninstall => !IsUninstalling;
+    public bool CanConfirmUninstall => !IsUninstalling && PendingUninstall is not null;
+    public string ConfirmUninstallLabel => IsUninstalling ? "正在静默卸载…" : "确认静默卸载";
+    public string UninstallStatusText { get => _uninstallStatusText; private set => SetProperty(ref _uninstallStatusText, value); }
     public string CheckStatus { get => _checkStatus; private set => SetProperty(ref _checkStatus, value); }
     public string CheckButtonLabel => IsChecking ? "正在检查…" : "检查更新";
     public string WingetStatusText { get => _wingetStatusText; private set => SetProperty(ref _wingetStatusText, value); }
-    public string SourceHealthText => "Winget 官方清单 + 4 个官网直连源";
+    public string SourceHealthText => "Winget 官方清单 + 4 个官网直连源 + 自定义网页源";
     public string AppVersion => AppInfo.Version;
     public string DataDirectory => _paths.DataDir;
     public bool IsElevated { get; }
     public string ElevationText => IsElevated
-        ? "已获得管理员权限，可直接完成下载、校验与静默安装。"
-        : "当前以普通权限运行；正式版启动时会请求一次 UAC 授权，以便静默安装更新。";
+        ? "已获得管理员权限，可直接完成下载、校验、静默安装与卸载。"
+        : "当前以普通权限运行；正式版会在进入主界面前引导你完成一次 UAC 授权。";
     public string ElevationGlyph => IsElevated ? "\uE73E" : "\uE7BA";
     public string ElevationForeground => IsElevated ? "#0B8F5C" : "#B45309";
     public string ElevationBackground => IsElevated ? "#E4F7EE" : "#FFF4DE";
@@ -267,12 +357,15 @@ public sealed class MainViewModel : ObservableObject
 
     // ── Header / overview metrics ────────────────────────────────────────────────
     public int TotalCount => _allApps.Count;
-    public int AvailableCount => _allApps.Count(a => a.HasUpdate);
+    public int AvailableCount => _allApps.Count(a => a.HasUpdate && !a.IsExcluded);
+    public int ExcludedCount => _allApps.Count(a => a.HasExcludedUpdate);
     public int UpToDateCount => _allApps.Count(a => a.Model.UpdateState == UpdateState.UpToDate);
     public int UnknownCount => _allApps.Count(a => a.Model.UpdateState == UpdateState.Unknown);
     public int UpdateCount => AvailableCount;
-    public int ScanCoverageCount => AvailableCount + UpToDateCount;
+    public int ScanCoverageCount => AvailableCount + ExcludedCount + UpToDateCount;
     public bool HasUpdateCount => AvailableCount > 0;
+    public bool HasExcludedApps => ExcludedCount > 0;
+    public string ExcludedSummaryText => ExcludedCount > 0 ? $"已忽略 {ExcludedCount} 个应用的更新" : string.Empty;
     public string CoverageText => TotalCount == 0 ? "等待首次扫描" : $"已核对 {ScanCoverageCount} / {TotalCount} 个应用";
     public string HeroBadgeText => _settings.AutoCheckOnLaunch ? "自动检查已开启" : "手动检查模式";
 
@@ -300,7 +393,7 @@ public sealed class MainViewModel : ObservableObject
 
             if (AvailableCount > 0)
             {
-                return "已从官网直连与 Winget 官方清单核对版本。勾选想升级的应用，其余交给应用管家。";
+                return "已核对官网、Winget 与自定义网页源。可更新列表按版本差距优先排序，勾选想升级的应用即可。";
             }
 
             if (TotalCount == 0)
@@ -359,6 +452,7 @@ public sealed class MainViewModel : ObservableObject
     public string AvailableFilterLabel => $"可更新 {AvailableCount}";
     public string UpToDateFilterLabel => $"已是最新 {UpToDateCount}";
     public string UnknownFilterLabel => $"暂无来源 {UnknownCount}";
+    public string ExcludedFilterLabel => $"已忽略 {ExcludedCount}";
     public string FilteredAppsCountLabel => $"显示 {Apps.Count} / {TotalCount} 个应用";
     public bool VisibleAppsEmpty => Apps.Count == 0;
     public bool AllAppsEmpty => TotalCount == 0;
@@ -371,6 +465,7 @@ public sealed class MainViewModel : ObservableObject
             if (SetProperty(ref _selectedApp, value))
             {
                 OnPropertiesChanged(nameof(HasSelectedApp));
+                LoadCustomSourceForSelectedApp();
                 NotifyCommandStates();
             }
         }
@@ -529,6 +624,467 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    // ── DeepSeek AI settings ────────────────────────────────────────────────────
+    public bool AiEnabled
+    {
+        get => _settings.WebSniffAiEnabled;
+        set
+        {
+            if (_settings.WebSniffAiEnabled == value)
+            {
+                return;
+            }
+
+            _settings.WebSniffAiEnabled = value;
+            SaveSettings();
+            UpdateAiProvider();
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiBaseUrl
+    {
+        get => _settings.DeepSeekApiBaseUrl;
+        set
+        {
+            var text = string.IsNullOrWhiteSpace(value) ? DeepSeekClient.DefaultBaseUrl : value.Trim();
+            if (_settings.DeepSeekApiBaseUrl == text)
+            {
+                return;
+            }
+
+            _settings.DeepSeekApiBaseUrl = text;
+            SaveSettings();
+            UpdateAiProvider();
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiModel
+    {
+        get => _settings.DeepSeekModel;
+        set
+        {
+            var text = string.IsNullOrWhiteSpace(value) ? DeepSeekClient.DefaultModel : value.Trim();
+            if (_settings.DeepSeekModel == text)
+            {
+                return;
+            }
+
+            _settings.DeepSeekModel = text;
+            SaveSettings();
+            UpdateAiProvider();
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiApiKeyForEditing => _aiApiKey;
+    public bool HasAiApiKey => !string.IsNullOrWhiteSpace(_aiApiKey);
+    public string AiKeyHint => HasAiApiKey
+        ? "API Key 已使用 Windows DPAPI 加密保存在本机；留空不会覆盖已保存的 Key。"
+        : "尚未保存 API Key。填写自己的 DeepSeek Key 后启用 AI 辅助；不填写则仅使用规则解析。";
+    public string AiStatusText { get => _aiStatusText; private set => SetProperty(ref _aiStatusText, value); }
+
+    public bool IsTestingAi
+    {
+        get => _isTestingAi;
+        private set
+        {
+            if (SetProperty(ref _isTestingAi, value))
+            {
+                OnPropertyChanged(nameof(SaveAiButtonLabel));
+                NotifyCommandStates();
+            }
+        }
+    }
+
+    public string SaveAiButtonLabel => IsTestingAi ? "正在测试连接…" : "保存并测试连接";
+
+    public void SetAiApiKeyDraft(string? value)
+    {
+        _aiApiKeyDraft = (value ?? string.Empty).Trim();
+    }
+
+    public void CommitAiApiKeyDraft()
+    {
+        if (string.IsNullOrWhiteSpace(_aiApiKeyDraft) || _aiApiKeyDraft == _aiApiKey)
+        {
+            return;
+        }
+
+        try
+        {
+            _aiApiKey = _aiApiKeyDraft;
+            _settings.DeepSeekApiKeyProtected = SecretProtector.Protect(_aiApiKey);
+            SaveSettings();
+            UpdateAiProvider();
+            OnPropertiesChanged(nameof(HasAiApiKey), nameof(AiKeyHint));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("保存 DeepSeek API Key 失败", ex);
+            ShowToast("保存 API Key 失败：" + ex.Message, ToastKind.Error);
+        }
+    }
+
+    public void ClearAiApiKey()
+    {
+        _aiApiKey = string.Empty;
+        _aiApiKeyDraft = string.Empty;
+        _settings.DeepSeekApiKeyProtected = string.Empty;
+        SaveSettings();
+        UpdateAiProvider();
+        AiStatusText = "已清除本机保存的 API Key，将仅使用规则解析。";
+        OnPropertiesChanged(nameof(HasAiApiKey), nameof(AiKeyHint));
+        ShowToast("已清除 DeepSeek API Key。", ToastKind.Info);
+    }
+
+    private AiOptions GetAiOptions() =>
+        new(_settings.WebSniffAiEnabled, _aiApiKey, _settings.DeepSeekApiBaseUrl, _settings.DeepSeekModel);
+
+    private void UpdateAiProvider() => _aiOptionsProvider.Update(GetAiOptions());
+
+    private async Task SaveAndTestAiAsync()
+    {
+        CommitAiApiKeyDraft();
+        if (string.IsNullOrWhiteSpace(_aiApiKey))
+        {
+            AiStatusText = "设置已保存；未填写 API Key，将仅使用规则解析。";
+            ShowToast("AI 配置已保存；未填写 API Key。", ToastKind.Info);
+            return;
+        }
+
+        if (!_settings.WebSniffAiEnabled)
+        {
+            AiStatusText = "配置已保存；AI 辅助当前处于关闭状态。";
+            ShowToast("AI 配置已保存（当前关闭 AI 辅助）。", ToastKind.Info);
+            return;
+        }
+
+        IsTestingAi = true;
+        AiStatusText = "正在连接 DeepSeek 并验证模型…";
+        try
+        {
+            var reply = await _aiClient.TestConnectionAsync(GetAiOptions());
+            AiStatusText = "连接成功：" + (string.IsNullOrWhiteSpace(reply) ? "模型已响应。" : "模型已响应。");
+            ShowToast("DeepSeek 配置已保存，连接测试成功。", ToastKind.Success);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("DeepSeek 连接测试失败：" + ex.Message);
+            AiStatusText = "连接测试失败：" + ex.Message;
+            ShowToast("AI 配置已保存，但连接测试失败：" + ex.Message, ToastKind.Warning);
+        }
+        finally
+        {
+            IsTestingAi = false;
+        }
+    }
+
+    // ── Custom web sources for previously uncovered applications ────────────────
+    public string CustomSourceUrlInput
+    {
+        get => _customSourceUrlInput;
+        set => SetProperty(ref _customSourceUrlInput, value ?? string.Empty);
+    }
+
+    public CustomWebSource? SelectedCustomSource => _selectedCustomSource;
+    public bool HasSelectedCustomSource => _selectedCustomSource is not null;
+    public string SniffButtonLabel => IsSniffingSource ? "正在嗅探…" : HasSelectedCustomSource ? "重新嗅探" : "嗅探并保存";
+
+    public string CustomSourceStatusText
+    {
+        get
+        {
+            if (_selectedCustomSource is null)
+            {
+                return "尚未绑定官网页面。用 Bing 搜索官网，再把官网地址粘贴到这里；之后每次检查都会重新读取该页面。";
+            }
+
+            var source = _selectedCustomSource;
+            var text = "已绑定：" + source.PageUrl;
+            if (!string.IsNullOrWhiteSpace(source.LastError))
+            {
+                return text + " · 最近失败：" + source.LastError;
+            }
+
+            if (!string.IsNullOrWhiteSpace(source.LatestVersion))
+            {
+                return text + $" · 识别到 {source.LatestVersion}" +
+                       (source.Confidence > 0 ? $"（{source.ExtractMethod}，置信度 {source.Confidence:P0}）" : string.Empty);
+            }
+
+            return text + " · 等待下一次嗅探。";
+        }
+    }
+
+    public bool IsSniffingSource
+    {
+        get => _isSniffingSource;
+        private set
+        {
+            if (SetProperty(ref _isSniffingSource, value))
+            {
+                OnPropertiesChanged(nameof(SniffButtonLabel));
+                NotifyCommandStates();
+            }
+        }
+    }
+
+    public string SniffStatusText
+    {
+        get => _sniffStatusText;
+        private set
+        {
+            if (SetProperty(ref _sniffStatusText, value))
+            {
+                OnPropertyChanged(nameof(HasSniffStatus));
+            }
+        }
+    }
+
+    public bool HasSniffStatus => !string.IsNullOrWhiteSpace(SniffStatusText);
+
+    private void LoadCustomSourceForSelectedApp()
+    {
+        _selectedCustomSource = _selectedApp is null ? null : _customSources.FindByAppId(_selectedApp.Id);
+        _customSourceUrlInput = _selectedCustomSource?.PageUrl ?? string.Empty;
+        _sniffStatusText = string.Empty;
+        OnPropertiesChanged(nameof(CustomSourceUrlInput), nameof(SelectedCustomSource), nameof(HasSelectedCustomSource),
+            nameof(CustomSourceStatusText), nameof(SniffButtonLabel), nameof(SniffStatusText), nameof(HasSniffStatus),
+            nameof(CanRemoveCustomSource));
+    }
+
+    public bool CanRemoveCustomSource => HasSelectedCustomSource;
+
+    private void OpenBingSearch(object? parameter)
+    {
+        var app = parameter as AppItemViewModel ?? SelectedApp;
+        if (app is null)
+        {
+            return;
+        }
+
+        OpenUrl(WebPageSniffer.BuildBingSearchUrl(app.Name));
+    }
+
+    private async Task SniffAndSaveCustomSourceAsync()
+    {
+        var app = SelectedApp;
+        if (app is null || IsSniffingSource)
+        {
+            return;
+        }
+
+        var url = CustomSourceUrlInput.Trim();
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        {
+            SniffStatusText = "请输入有效的官网地址（以 http:// 或 https:// 开头）。";
+            ShowToast("请输入有效的官网地址。", ToastKind.Error);
+            return;
+        }
+
+        IsSniffingSource = true;
+        SniffStatusText = "已保存官网地址，正在读取页面并重新检查…";
+        try
+        {
+            var source = _customSources.FindByAppId(app.Id) ?? new CustomWebSource
+            {
+                AppId = app.Id,
+                AppName = app.Name,
+                CreatedAt = DateTimeOffset.Now,
+            };
+            source.PageUrl = uri.AbsoluteUri;
+            source.AppName = app.Name;
+            _customSources.Upsert(source);
+
+            await CheckUpdatesAsync(manual: false, silentToast: true);
+            var freshApp = _allApps.FirstOrDefault(a => a.Id == app.Id);
+            SelectedApp = freshApp;
+
+            var latestSource = _customSources.FindByAppId(app.Id);
+            if (latestSource is not null && !string.IsNullOrWhiteSpace(latestSource.LastError))
+            {
+                SniffStatusText = "嗅探失败：" + latestSource.LastError;
+                ShowToast("官网页面读取失败：" + latestSource.LastError, ToastKind.Warning);
+            }
+            else if (latestSource is not null && !string.IsNullOrWhiteSpace(latestSource.LatestVersion))
+            {
+                SniffStatusText = $"已识别 {latestSource.LatestVersion}（{latestSource.ExtractMethod}，置信度 {latestSource.Confidence:P0}）。之后每次检查都会重新读取该页面。";
+                ShowToast($"官网源已生效：识别到版本 {latestSource.LatestVersion}。", ToastKind.Success);
+            }
+            else
+            {
+                SniffStatusText = "官网地址已保存，但尚未识别到版本信息。";
+                ShowToast("官网地址已保存，但尚未识别到版本信息。", ToastKind.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("嗅探并保存官网源失败", ex);
+            SniffStatusText = "嗅探失败：" + ex.Message;
+            ShowToast("网页嗅探失败：" + ex.Message, ToastKind.Error);
+        }
+        finally
+        {
+            IsSniffingSource = false;
+            NotifyCommandStates();
+        }
+    }
+
+    private async Task RemoveCustomSourceAsync()
+    {
+        var app = SelectedApp;
+        if (app is null)
+        {
+            return;
+        }
+
+        IsSniffingSource = true;
+        try
+        {
+            _customSources.Remove(app.Id);
+            await CheckUpdatesAsync(manual: false, silentToast: true);
+            SelectedApp = _allApps.FirstOrDefault(a => a.Id == app.Id);
+            SniffStatusText = "已移除自定义官网源。";
+            ShowToast("已移除自定义官网源。", ToastKind.Info);
+        }
+        finally
+        {
+            IsSniffingSource = false;
+            NotifyCommandStates();
+        }
+    }
+
+    // ── Exclusions ──────────────────────────────────────────────────────────────
+    private void ToggleExclusion(object? parameter)
+    {
+        if (parameter is AppItemViewModel app)
+        {
+            SetExcluded(app, !app.IsExcluded);
+        }
+    }
+
+    private void ExcludeUpdate(object? parameter)
+    {
+        if (parameter is UpdateItemViewModel item)
+        {
+            SetExcluded(item.App, true);
+        }
+    }
+
+    private void RestoreUpdate(object? parameter)
+    {
+        if (parameter is AppItemViewModel app)
+        {
+            SetExcluded(app, false);
+        }
+    }
+
+    private void SetExcluded(AppItemViewModel app, bool excluded)
+    {
+        if (!app.HasUpdate)
+        {
+            return;
+        }
+
+        var key = AppIdentity.ExclusionKey(app.Model);
+        var list = _settings.ExcludedApps;
+        if (excluded)
+        {
+            if (!list.Contains(key, StringComparer.Ordinal))
+            {
+                list.Add(key);
+            }
+        }
+        else
+        {
+            list.RemoveAll(k => k.Equals(key, StringComparison.Ordinal));
+        }
+
+        SaveSettings();
+        var models = _allApps.Select(a => a.Model).ToList();
+        ApplyApps(models);
+        ShowToast(excluded
+                ? $"已排除「{app.Name}」的更新，可在「设置 → 已忽略的更新」中恢复。"
+                : $"已恢复「{app.Name}」的更新提醒。",
+            excluded ? ToastKind.Info : ToastKind.Success);
+    }
+
+    // ── Silent uninstall ────────────────────────────────────────────────────────
+    private void RequestUninstall(object? parameter)
+    {
+        if (!IsIdle)
+        {
+            return;
+        }
+
+        var app = parameter as AppItemViewModel ?? SelectedApp;
+        if (app is null)
+        {
+            return;
+        }
+
+        PendingUninstall = app;
+        UninstallStatusText = "将调用 winget 或应用自带的静默卸载程序，全程不会弹出卸载界面。";
+    }
+
+    private void CancelUninstall()
+    {
+        if (IsUninstalling)
+        {
+            return;
+        }
+
+        PendingUninstall = null;
+    }
+
+    private async Task ConfirmUninstallAsync()
+    {
+        var app = PendingUninstall;
+        if (app is null || IsUninstalling)
+        {
+            return;
+        }
+
+        if (!ElevationHelper.CanInstallUpdates)
+        {
+            ShowToast("静默卸载需要管理员权限，请以管理员身份启动应用管家后重试。", ToastKind.Error);
+            return;
+        }
+
+        IsUninstalling = true;
+        UninstallStatusText = $"正在准备静默卸载 {app.Name}…";
+        try
+        {
+            var record = await _uninstaller.RunAsync(app.Model, message => OnUi(() => UninstallStatusText = message));
+            RefreshHistoryInternal();
+            if (record.Outcome == UpdateOutcome.Success)
+            {
+                ShowToast($"已静默卸载「{app.Name}」。", ToastKind.Success);
+            }
+            else
+            {
+                ShowToast($"卸载「{app.Name}」未完成：{record.Error}", ToastKind.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("静默卸载失败", ex);
+            ShowToast("静默卸载失败：" + ex.Message, ToastKind.Error);
+        }
+        finally
+        {
+            IsUninstalling = false;
+            PendingUninstall = null;
+            NotifyCommandStates();
+        }
+
+        await Task.Delay(500);
+        await CheckUpdatesAsync(manual: false, silentToast: true);
+    }
+
     // ── Initialization / scanning ───────────────────────────────────────────────
     public async Task InitializeAsync()
     {
@@ -572,7 +1128,7 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task ScanOnlyAsync()
     {
-        if (IsChecking || IsApplying)
+        if (IsChecking || IsApplying || IsUninstalling)
         {
             return;
         }
@@ -602,7 +1158,7 @@ public sealed class MainViewModel : ObservableObject
 
     public async Task CheckUpdatesAsync(bool manual = true, bool silentToast = false)
     {
-        if (IsChecking || IsApplying)
+        if (IsChecking || IsApplying || IsUninstalling)
         {
             return;
         }
@@ -690,13 +1246,17 @@ public sealed class MainViewModel : ObservableObject
 
     private void ApplyApps(List<InstalledApp> models)
     {
+        var excludedKeys = new HashSet<string>(_settings.ExcludedApps, StringComparer.Ordinal);
+        bool IsExcludedModel(InstalledApp app) => app.HasUpdate && excludedKeys.Contains(AppIdentity.ExclusionKey(app));
+        var gapComparer = Comparer<VersionGap>.Create(VersionGap.ComparePriorityDescending);
         var sorted = models
-            .OrderByDescending(a => a.HasUpdate)
+            .OrderBy(a => a.HasUpdate ? (IsExcludedModel(a) ? 1 : 0) : (a.UpdateState == UpdateState.UpToDate ? 2 : 3))
+            .ThenBy(a => a.HasUpdate ? VersionGap.Compute(a.InstalledVersion, a.LatestVersion) : VersionGap.None, gapComparer)
             .ThenBy(a => a.Name, StringComparer.Create(_zhCulture, ignoreCase: true))
             .ThenBy(a => a.InstalledVersion, StringComparer.OrdinalIgnoreCase)
             .ToList();
         var hasBeenChecked = _lastCheckTime.HasValue || _cachedApps.Any(a => a.UpdateState != UpdateState.Unknown);
-        _allApps = sorted.Select(a => new AppItemViewModel(a, hasBeenChecked)).ToList();
+        _allApps = sorted.Select(a => new AppItemViewModel(a, hasBeenChecked, IsExcludedModel(a))).ToList();
         SelectedApp = null;
         RebuildVisibleApps();
         RaiseAppMetrics();
@@ -706,8 +1266,9 @@ public sealed class MainViewModel : ObservableObject
     private void RaiseAppMetrics()
     {
         OnPropertiesChanged(nameof(TotalCount), nameof(AvailableCount), nameof(UpToDateCount), nameof(UnknownCount),
-            nameof(UpdateCount), nameof(ScanCoverageCount), nameof(HasUpdateCount), nameof(CoverageText),
-            nameof(AllFilterLabel), nameof(AvailableFilterLabel), nameof(UpToDateFilterLabel), nameof(UnknownFilterLabel),
+            nameof(ExcludedCount), nameof(UpdateCount), nameof(ScanCoverageCount), nameof(HasUpdateCount), nameof(CoverageText),
+            nameof(HasExcludedApps), nameof(ExcludedSummaryText),
+            nameof(AllFilterLabel), nameof(AvailableFilterLabel), nameof(UpToDateFilterLabel), nameof(UnknownFilterLabel), nameof(ExcludedFilterLabel),
             nameof(AllAppsEmpty), nameof(HeroTitle), nameof(HeroSubtitle), nameof(FilteredAppsCountLabel));
     }
 
@@ -716,7 +1277,8 @@ public sealed class MainViewModel : ObservableObject
         IEnumerable<AppItemViewModel> query = _allApps;
         query = AppFilter switch
         {
-            "Available" => query.Where(a => a.Model.UpdateState == UpdateState.Available),
+            "Available" => query.Where(a => a.HasUpdate && !a.IsExcluded),
+            "Excluded" => query.Where(a => a.HasExcludedUpdate),
             "UpToDate" => query.Where(a => a.Model.UpdateState == UpdateState.UpToDate),
             "Unknown" => query.Where(a => a.Model.UpdateState == UpdateState.Unknown),
             _ => query,
@@ -749,8 +1311,12 @@ public sealed class MainViewModel : ObservableObject
 
         UpdateItems.Clear();
         DashboardUpdates.Clear();
-        foreach (var app in _allApps.Where(a => a.HasUpdate)
-                     .OrderBy(a => a.Name, StringComparer.Create(_zhCulture, ignoreCase: true)))
+        ExcludedApps.Clear();
+        foreach (var app in _allApps.Where(a => a.HasExcludedUpdate))
+        {
+            ExcludedApps.Add(app);
+        }
+        foreach (var app in _allApps.Where(a => a.HasUpdate && !a.IsExcluded))
         {
             var item = new UpdateItemViewModel(app);
             item.SelectionChanged += OnUpdateSelectionChanged;
@@ -763,7 +1329,8 @@ public sealed class MainViewModel : ObservableObject
 
         OnUpdateSelectionChanged();
         OnPropertiesChanged(nameof(HasUpdates), nameof(NoUpdates), nameof(HasDashboardUpdates),
-            nameof(NoDashboardUpdates), nameof(HasMoreDashboardUpdates), nameof(DashboardMoreLabel));
+            nameof(NoDashboardUpdates), nameof(HasMoreDashboardUpdates), nameof(DashboardMoreLabel),
+            nameof(HasExcludedApps), nameof(ExcludedSummaryText));
     }
 
     private void OnUpdateSelectionChanged()
@@ -782,12 +1349,12 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    private bool CanUpdateSelected() => !IsApplying && !IsChecking && SelectedUpdateCount > 0;
+    private bool CanUpdateSelected() => IsIdle && SelectedUpdateCount > 0;
 
     // ── Update execution ────────────────────────────────────────────────────────
     private async Task UpdateSelectedAsync()
     {
-        if (IsApplying)
+        if (IsApplying || IsUninstalling)
         {
             return;
         }
@@ -900,7 +1467,7 @@ public sealed class MainViewModel : ObservableObject
     private async Task CheckSelectedAppAsync()
     {
         var target = SelectedApp;
-        if (target is null || IsChecking || IsApplying)
+        if (target is null || IsChecking || IsApplying || IsUninstalling)
         {
             return;
         }
@@ -1036,7 +1603,7 @@ public sealed class MainViewModel : ObservableObject
 
     private async void OnCheckTimerTick(object? sender, EventArgs e)
     {
-        if (IsChecking || IsApplying || _settings.CheckIntervalHours <= 0)
+        if (IsChecking || IsApplying || IsUninstalling || _settings.CheckIntervalHours <= 0)
         {
             return;
         }
@@ -1070,12 +1637,13 @@ public sealed class MainViewModel : ObservableObject
         try
         {
             var builder = new StringBuilder();
-            builder.AppendLine("开始时间,结束时间,应用,原版本,新版本,结果,更新源,耗时(秒),退出码,需要重启,下载大小(字节),错误,备注");
+            builder.AppendLine("操作类型,开始时间,结束时间,应用,原版本,新版本,结果,来源,耗时(秒),退出码,需要重启,下载大小(字节),错误,备注");
             foreach (var item in _allHistory.OrderBy(h => h.Model.StartedAt))
             {
                 var r = item.Model;
                 var fields = new[]
                 {
+                    r.Operation == OperationKind.Uninstall ? "静默卸载" : "更新",
                     r.StartedAt.ToString("yyyy-MM-dd HH:mm:ss"),
                     r.FinishedAt.ToString("yyyy-MM-dd HH:mm:ss"),
                     r.AppName,
@@ -1220,6 +1788,16 @@ public sealed class MainViewModel : ObservableObject
         CopyInstallPathCommand?.RaiseCanExecuteChanged();
         ExportHistoryCommand?.RaiseCanExecuteChanged();
         CopyHistoryLogCommand?.RaiseCanExecuteChanged();
+        RequestUninstallCommand?.RaiseCanExecuteChanged();
+        ConfirmUninstallCommand?.RaiseCanExecuteChanged();
+        CancelUninstallCommand?.RaiseCanExecuteChanged();
+        ToggleExclusionCommand?.RaiseCanExecuteChanged();
+        ExcludeUpdateCommand?.RaiseCanExecuteChanged();
+        RestoreUpdateCommand?.RaiseCanExecuteChanged();
+        OpenBingSearchCommand?.RaiseCanExecuteChanged();
+        SniffCustomSourceCommand?.RaiseCanExecuteChanged();
+        RemoveCustomSourceCommand?.RaiseCanExecuteChanged();
+        SaveAiSettingsCommand?.RaiseCanExecuteChanged();
     }
 
     private static void OnUi(Action action)

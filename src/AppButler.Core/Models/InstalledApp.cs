@@ -1,9 +1,10 @@
 using System.Text.Json.Serialization;
+using AppButler.Core.Utilities;
 
 namespace AppButler.Core.Models;
 
 /// <summary>One Win32 application discovered from the Windows "Apps &amp; features" registry.</summary>
-public sealed class InstalledApp
+public sealed class InstalledApp : InstalledAppLike
 {
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;

@@ -111,9 +111,14 @@ public sealed class BatchUpdateRunner : IUpdateRunner
 
             if (plan.Mode == InstallMode.DirectDownload)
             {
-                if (string.IsNullOrWhiteSpace(plan.Sha256))
+                if (string.IsNullOrWhiteSpace(plan.Sha256) && !plan.AllowSignatureFallback)
                 {
                     throw new InvalidOperationException("更新源未提供 SHA-256 校验值，已出于安全考虑取消安装。");
+                }
+
+                if (string.IsNullOrWhiteSpace(plan.Sha256))
+                {
+                    log.AppendLine("[Trust] 网页来源未提供 SHA-256；下载完成后将要求通过可信数字签名验证。");
                 }
 
                 Report("Downloading", "正在下载安装包…", 0, 0, plan.SizeBytes);
@@ -138,15 +143,39 @@ public sealed class BatchUpdateRunner : IUpdateRunner
                 downloadedBytes = downloaded.Size;
                 sha256 = downloaded.Sha256;
                 log.AppendLine($"[File] {downloaded.FileName} ({FormatBytes(downloaded.Size)})");
-                log.AppendLine($"[SHA-256] {downloaded.Sha256} (verified)");
+                log.AppendLine($"[SHA-256] {downloaded.Sha256} ({(downloaded.ChecksumVerified ? "verified" : "computed; no expected checksum")})");
                 if (downloaded.Reused)
                 {
                     log.AppendLine("[Cache] 复用已下载且校验一致的安装包。");
                 }
 
+                if (string.IsNullOrWhiteSpace(plan.Sha256))
+                {
+                    Report("Installing", "网页源未提供摘要，正在验证数字签名…", 100, downloaded.Size, downloaded.Size);
+                    if (!AuthenticodeVerifier.IsTrusted(installerPath, out var signer, out var diagnostic))
+                    {
+                        throw new InvalidOperationException($"安装包未通过可信数字签名验证，已中止安装（{diagnostic}）。");
+                    }
+
+                    log.AppendLine($"[Authenticode] valid signer: {signer}");
+                }
+
                 Report("Installing", "校验通过，正在静默安装…", 100, downloaded.Size, downloaded.Size);
                 var usesMsiExec = plan.UsesMsiExec;
-                var arguments = (plan.Arguments ?? string.Empty).Replace("{file}", installerPath, StringComparison.Ordinal);
+                var argumentsTemplate = plan.Arguments ?? string.Empty;
+                if (plan.InferInstallerType || string.IsNullOrWhiteSpace(argumentsTemplate))
+                {
+                    var detectedType = InstallerTypeDetector.ResolveType(installerPath, plan.InstallerType);
+                    if (detectedType is "unknown" or "exe" ||
+                        !InstallerTypeDetector.TryBuildSilentArguments(detectedType, out usesMsiExec, out argumentsTemplate))
+                    {
+                        throw new InvalidOperationException("无法识别该安装包的静默安装方式，已中止安装。请改用官方直连源或 Winget 源。");
+                    }
+
+                    log.AppendLine($"[InstallerType] inferred={detectedType}");
+                }
+
+                var arguments = argumentsTemplate.Replace("{file}", installerPath, StringComparison.Ordinal);
                 var executable = usesMsiExec ? "msiexec.exe" : installerPath;
                 log.AppendLine($"[Command] {Path.GetFileName(executable)} {MaskArguments(arguments)}");
                 var started = Stopwatch.StartNew();

@@ -140,10 +140,10 @@ public partial class MainWindow : Window
 
     private void ExitFromTray()
     {
-        if (_viewModel.IsApplying)
+        if (_viewModel.IsApplying || _viewModel.IsUninstalling)
         {
             ShowFromTray();
-            _viewModel.ShowToast("更新正在进行中，请等当前批次完成后再退出。", ToastKind.Warning);
+            _viewModel.ShowToast("操作正在进行中，请等更新或卸载完成后再退出。", ToastKind.Warning);
             return;
         }
 
@@ -180,10 +180,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_viewModel.IsApplying)
+        if (_viewModel.IsApplying || _viewModel.IsUninstalling)
         {
             e.Cancel = true;
-            _viewModel.ShowToast("更新正在进行中，完成前不会退出应用管家。", ToastKind.Warning);
+            _viewModel.ShowToast("操作正在进行中，完成前不会退出应用管家。", ToastKind.Warning);
             return;
         }
 

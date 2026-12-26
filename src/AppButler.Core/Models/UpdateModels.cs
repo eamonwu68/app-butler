@@ -18,6 +18,10 @@ public sealed class UpdatePlan
     public bool UsesMsiExec { get; set; }
     public string Architecture { get; set; } = string.Empty;
     public string Scope { get; set; } = string.Empty;
+    /// <summary>When true, an installer without an official checksum may proceed only if its Authenticode signature is trusted.</summary>
+    public bool AllowSignatureFallback { get; set; }
+    /// <summary>When true, the installer type is inferred from the downloaded file (used by web-sniffed sources).</summary>
+    public bool InferInstallerType { get; set; }
 
     // Winget fallback details (Mode == WingetFallback).
     public string WingetId { get; set; } = string.Empty;

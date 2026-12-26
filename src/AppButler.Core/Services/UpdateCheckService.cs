@@ -8,11 +8,19 @@ public sealed class UpdateCheckService : IUpdateChecker
 {
     private readonly IWingetClient _winget;
     private readonly IReadOnlyList<IOfficialUpdateSource> _officialSources;
+    private readonly CustomSourceRegistry? _customSources;
+    private readonly WebPageSniffer? _webSniffer;
 
-    public UpdateCheckService(IWingetClient winget, IReadOnlyList<IOfficialUpdateSource> officialSources)
+    public UpdateCheckService(
+        IWingetClient winget,
+        IReadOnlyList<IOfficialUpdateSource> officialSources,
+        CustomSourceRegistry? customSources = null,
+        WebPageSniffer? webSniffer = null)
     {
         _winget = winget;
         _officialSources = officialSources;
+        _customSources = customSources;
+        _webSniffer = webSniffer;
     }
 
     public async Task<CheckReport> CheckAsync(
@@ -50,9 +58,34 @@ public sealed class UpdateCheckService : IUpdateChecker
             progress?.Report("正在访问官网更新源…");
         }
 
+        var customTasks = new List<Task<CustomProbeOutcome>>();
+        if (_customSources is not null && _webSniffer is not null)
+        {
+            var definitions = _customSources.GetAll()
+                .GroupBy(s => s.AppId, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            foreach (var app in apps)
+            {
+                if (definitions.TryGetValue(app.Id, out var source))
+                {
+                    customTasks.Add(ProbeCustomAsync(app, source, cancellationToken));
+                }
+            }
+
+            if (customTasks.Count > 0)
+            {
+                progress?.Report("正在读取已绑定的官网页面…");
+            }
+        }
+
         if (probeTasks.Count > 0)
         {
             await Task.WhenAll(probeTasks).ConfigureAwait(false);
+        }
+
+        if (customTasks.Count > 0)
+        {
+            await Task.WhenAll(customTasks).ConfigureAwait(false);
         }
 
         await listTask.ConfigureAwait(false);
@@ -89,7 +122,11 @@ public sealed class UpdateCheckService : IUpdateChecker
             : new Dictionary<string, WingetRow>(StringComparer.Ordinal);
 
         var outcomes = await Task.WhenAll(probeTasks).ConfigureAwait(false);
+        var customOutcomes = customTasks.Count > 0 ? await Task.WhenAll(customTasks).ConfigureAwait(false) : Array.Empty<CustomProbeOutcome>();
         var probesByApp = outcomes
+            .GroupBy(o => o.App.Id, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+        var customByApp = customOutcomes
             .GroupBy(o => o.App.Id, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
 
@@ -146,6 +183,55 @@ public sealed class UpdateCheckService : IUpdateChecker
                         {
                             app.UpdateError = "官网源暂时不可用：" + outcome.Error;
                         }
+                    }
+                }
+            }
+
+            if (customByApp.TryGetValue(app.Id, out var appCustoms))
+            {
+                foreach (var outcome in appCustoms)
+                {
+                    if (outcome.Result is not null)
+                    {
+                        var result = outcome.Result;
+                        var host = Uri.TryCreate(outcome.Source.PageUrl, UriKind.Absolute, out var uri) ? uri.Host : "官网";
+                        var sourceName = "网页嗅探 · " + host;
+                        var newer = VersionComparer.IsKnown(result.LatestVersion) &&
+                                    (!VersionComparer.IsKnown(app.InstalledVersion) ||
+                                     VersionComparer.Compare(result.LatestVersion, app.InstalledVersion) > 0);
+                        candidates.Add(new UpdateCandidate
+                        {
+                            AppId = app.Id,
+                            LatestVersion = result.LatestVersion,
+                            DetectedNewer = newer,
+                            SourceName = sourceName,
+                            SourceKind = InstallSourceKind.CustomWeb,
+                            ReleaseNotesUrl = outcome.Source.PageUrl,
+                            WingetId = row?.Id ?? string.Empty,
+                            Plan = new UpdatePlan
+                            {
+                                Mode = InstallMode.DirectDownload,
+                                SourceKind = InstallSourceKind.CustomWeb,
+                                SourceName = sourceName,
+                                TargetVersion = result.LatestVersion,
+                                InstallerUrl = result.DownloadUrl,
+                                Sha256 = result.Sha256,
+                                InstallerType = string.IsNullOrWhiteSpace(result.InstallerType) ? "auto" : result.InstallerType,
+                                Arguments = string.Empty,
+                                AllowSignatureFallback = true,
+                                InferInstallerType = true,
+                                Scope = app.Scope,
+                                ProviderDetail =
+                                    $"来自你绑定的官网页面（{host}），由{result.ExtractMethod}提取，置信度 {result.Confidence:P0}。" +
+                                    (string.IsNullOrWhiteSpace(result.Sha256)
+                                        ? "页面未提供 SHA-256，安装前将要求通过可信数字签名验证。"
+                                        : "页面提供了 SHA-256 校验值，安装前会强制核对。"),
+                            },
+                        });
+                    }
+                    else if (!string.IsNullOrWhiteSpace(outcome.Error) && string.IsNullOrWhiteSpace(app.UpdateError))
+                    {
+                        app.UpdateError = "网页源暂不可用：" + outcome.Error;
                     }
                 }
             }
@@ -216,6 +302,28 @@ public sealed class UpdateCheckService : IUpdateChecker
         }
     }
 
+    private async Task<CustomProbeOutcome> ProbeCustomAsync(InstalledApp app, CustomWebSource source, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(45));
+            var result = await _webSniffer!.ProbeAsync(app, source, null, timeout.Token).ConfigureAwait(false);
+            _customSources?.Upsert(source);
+            return new CustomProbeOutcome(app, source, result, null);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"网页更新源探测失败（{app.Name} / {source.PageUrl}）：{ex.Message}");
+            _customSources?.Upsert(source);
+            return new CustomProbeOutcome(app, source, null, ex.Message);
+        }
+    }
+
     private static UpdateCandidate PickBest(IReadOnlyList<UpdateCandidate> candidates)
     {
         var best = candidates[0];
@@ -234,11 +342,13 @@ public sealed class UpdateCheckService : IUpdateChecker
 
     private static int SourceRank(InstallSourceKind kind) => kind switch
     {
-        InstallSourceKind.Official => 4,
+        InstallSourceKind.Official => 5,
+        InstallSourceKind.CustomWeb => 4,
         InstallSourceKind.WingetManifest => 3,
         InstallSourceKind.WingetCli => 2,
         _ => 0,
     };
 
     private sealed record ProbeOutcome(InstalledApp App, OfficialProbeResult? Result, string? Error);
+    private sealed record CustomProbeOutcome(InstalledApp App, CustomWebSource Source, WebProbeResult? Result, string? Error);
 }

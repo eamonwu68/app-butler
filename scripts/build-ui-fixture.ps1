@@ -11,7 +11,7 @@ $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
 $dotnet = Join-Path $root '.tools\dotnet\dotnet.exe'
 
-& $dotnet build 'src\AppButler\AppButler.csproj' -c Release -p:RequireElevation=false -p:DefineConstants=UI_FIXTURE --nologo -v minimal
+& $dotnet build 'src\AppButler\AppButler.csproj' -c Release -p:DefineConstants=UI_FIXTURE --nologo -v minimal
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $src = Join-Path $root 'src\AppButler\bin\Release\net8.0-windows'
@@ -26,7 +26,7 @@ if ($ResetData) {
 }
 
 # Restore the normal dev build so the default output folder never contains fixture services.
-& $dotnet build 'src\AppButler\AppButler.csproj' -c Release -p:RequireElevation=false --nologo -v quiet
+& $dotnet build 'src\AppButler\AppButler.csproj' -c Release --nologo -v quiet
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "UI 验收夹具已生成：$dst\AppButler.exe（仅用于界面验收，不会真实安装软件）" -ForegroundColor Green

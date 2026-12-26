@@ -27,6 +27,7 @@ internal static class Program
         {
             await UnitTests.Register(runner);
             await IntegrationTests.Register(runner);
+            await V11Tests.Register(runner);
         }
 
         runner.WriteReport(reportPath);

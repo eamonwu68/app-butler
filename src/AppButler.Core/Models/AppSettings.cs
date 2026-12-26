@@ -7,6 +7,14 @@ public sealed class AppSettings
     public int CheckIntervalHours { get; set; } = 6;
     public bool MinimizeToTray { get; set; }
     public bool StartWithWindows { get; set; }
+    /// <summary>Stable keys of applications whose updates the user chose to ignore.</summary>
+    public List<string> ExcludedApps { get; set; } = new();
+
+    // User-supplied DeepSeek-compatible API configuration. The key is stored DPAPI-protected.
+    public bool WebSniffAiEnabled { get; set; }
+    public string DeepSeekApiBaseUrl { get; set; } = "https://api.deepseek.com";
+    public string DeepSeekModel { get; set; } = "deepseek-chat";
+    public string DeepSeekApiKeyProtected { get; set; } = string.Empty;
 
     public AppSettings Copy() => new()
     {
@@ -14,6 +22,11 @@ public sealed class AppSettings
         CheckIntervalHours = CheckIntervalHours,
         MinimizeToTray = MinimizeToTray,
         StartWithWindows = StartWithWindows,
+        ExcludedApps = new List<string>(ExcludedApps),
+        WebSniffAiEnabled = WebSniffAiEnabled,
+        DeepSeekApiBaseUrl = DeepSeekApiBaseUrl,
+        DeepSeekModel = DeepSeekModel,
+        DeepSeekApiKeyProtected = DeepSeekApiKeyProtected,
     };
 }
 

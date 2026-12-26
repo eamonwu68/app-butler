@@ -50,7 +50,7 @@ $distDir = Join-Path $root "dist\AppButler-$Version\win-x64"
 if (Test-Path -LiteralPath $distDir) { Remove-Item -LiteralPath $distDir -Recurse -Force }
 Write-Host "==> 发布自包含单文件应用 v$Version" -ForegroundColor Cyan
 & $dotnet publish 'src\AppButler\AppButler.csproj' -c Release -r win-x64 --self-contained true `
-    -p:RequireElevation=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
     -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false `
     -o $distDir --nologo -v minimal
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -99,9 +99,17 @@ $releaseNotes = ($notesLines -join "`n").Trim() + "`n"
 $historyPath = Join-Path $releaseDir 'release-history.json'
 $history = @()
 if (Test-Path -LiteralPath $historyPath) {
-    try { $history = @(Get-Content -LiteralPath $historyPath -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { $history = @() }
+    try {
+        $loadedHistory = @(Get-Content -LiteralPath $historyPath -Raw -Encoding UTF8 | ConvertFrom-Json)
+        # Windows PowerShell 5.1 emits a one-element JSON array as a nested array object.
+        if ($loadedHistory.Count -eq 1 -and $loadedHistory[0] -is [System.Array]) {
+            $history = @($loadedHistory[0])
+        } else {
+            $history = @($loadedHistory)
+        }
+    } catch { $history = @() }
 }
-$history = @($history | Where-Object { $_.version -ne $Version })
+$history = @($history | ForEach-Object { $_ } | Where-Object { $_ -isnot [System.Array] -and $_.version -ne $Version })
 
 $setupInfo = $null
 $setupSha = $null

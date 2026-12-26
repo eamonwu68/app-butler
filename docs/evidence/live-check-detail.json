@@ -1,9 +1,9 @@
 {
-  "executedAt": "2026-12-26T13:41:40.1263473+08:00",
-  "elapsedSeconds": 2.7,
+  "executedAt": "2026-12-26T14:08:11.2717271+08:00",
+  "elapsedSeconds": 3.1,
   "appCount": 226,
   "report": {
-    "CheckedAt": "2026-12-26T13:41:39.5788444+08:00",
+    "CheckedAt": "2026-12-26T14:08:10.717185+08:00",
     "WingetAvailable": true,
     "WingetStatus": "winget v1.30.320 已就绪",
     "OfficialSourceErrors": 0,

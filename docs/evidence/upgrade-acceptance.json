@@ -1,0 +1,17 @@
+﻿{
+    "fromVersion":  "1.0.0",
+    "toVersion":  "1.1.0",
+    "install100Exit":  0,
+    "upgradeExit":  0,
+    "install100Sha256":  "104c1fb803c5b1f74ba869183e9fc5e8e2618fd853c249c31937686163917af4",
+    "installed110Sha256Matches":  true,
+    "installed110Sha256":  "9597168255c2943085fb493455204c5f1a51d35f174c0c8d6d8af0730299ba35",
+    "fileVersion":  "1.1.0.0",
+    "uninstallEntry":  "应用管家 1.1.0",
+    "shortcutsPreserved":  true,
+    "userDataFilesBefore":  158,
+    "userDataFilesAfterUpgrade":  158,
+    "uninstallExit":  0,
+    "afterUninstallClean":  true,
+    "testedAt":  "2026-12-26T14:10:34.1608568+08:00"
+}

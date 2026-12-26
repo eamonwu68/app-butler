@@ -176,6 +176,8 @@ internal static class Repo
     }
 }
 
+internal sealed record CapturedRequest(string Method, string Path, string Body, IReadOnlyDictionary<string, string> Headers);
+
 internal sealed record TestResponse(int StatusCode, byte[] Body, string ContentType, int DelayMs = 0);
 
 /// <summary>A tiny loopback HTTP/1.1 server for deterministic network tests. No admin URL ACL required.</summary>
@@ -183,9 +185,10 @@ internal sealed class TestHttpServer : IAsyncDisposable
 {
     private readonly TcpListener _listener;
     private readonly CancellationTokenSource _cts = new();
-    private readonly ConcurrentDictionary<string, TestResponse> _routes = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Func<CapturedRequest, TestResponse>> _routes = new(StringComparer.Ordinal);
     private readonly Task _acceptLoop;
     private int _requestCount;
+    public ConcurrentQueue<CapturedRequest> Requests { get; } = new();
 
     public TestHttpServer()
     {
@@ -200,10 +203,13 @@ internal sealed class TestHttpServer : IAsyncDisposable
     public int RequestCount => Volatile.Read(ref _requestCount);
 
     public void Map(string path, string body, string contentType = "text/plain; charset=utf-8", int statusCode = 200, int delayMs = 0) =>
-        _routes[path] = new TestResponse(statusCode, Encoding.UTF8.GetBytes(body), contentType, delayMs);
+        _routes[path] = _ => new TestResponse(statusCode, Encoding.UTF8.GetBytes(body), contentType, delayMs);
 
     public void MapBytes(string path, byte[] body, string contentType = "application/octet-stream", int statusCode = 200, int delayMs = 0) =>
-        _routes[path] = new TestResponse(statusCode, body, contentType, delayMs);
+        _routes[path] = _ => new TestResponse(statusCode, body, contentType, delayMs);
+
+    public void MapHandler(string path, Func<CapturedRequest, TestResponse> handler) =>
+        _routes[path] = handler;
 
     private async Task AcceptLoopAsync()
     {
@@ -230,9 +236,10 @@ internal sealed class TestHttpServer : IAsyncDisposable
             try
             {
                 await using var stream = client.GetStream();
-                var request = new StringBuilder();
-                var buffer = new byte[4096];
-                while (!request.ToString().Contains("\r\n\r\n", StringComparison.Ordinal))
+                var accumulated = new MemoryStream();
+                var buffer = new byte[8192];
+                var headerEnd = -1;
+                while (headerEnd < 0)
                 {
                     var read = await stream.ReadAsync(buffer, _cts.Token).ConfigureAwait(false);
                     if (read <= 0)
@@ -240,19 +247,67 @@ internal sealed class TestHttpServer : IAsyncDisposable
                         return;
                     }
 
-                    request.Append(Encoding.ASCII.GetString(buffer, 0, read));
-                    if (request.Length > 65536)
+                    accumulated.Write(buffer, 0, read);
+                    if (accumulated.Length > 1_000_000)
                     {
                         return;
                     }
+
+                    headerEnd = FindHeaderEnd(accumulated.GetBuffer(), (int)accumulated.Length);
                 }
 
-                var firstLine = request.ToString().Split("\r\n")[0];
-                var parts = firstLine.Split(' ');
-                var path = parts.Length > 1 ? parts[1] : "/";
+                var raw = accumulated.ToArray();
+                var headerText = Encoding.ASCII.GetString(raw, 0, headerEnd);
+                var lines = headerText.Split("\r\n");
+                var firstLine = lines[0].Split(' ');
+                var method = firstLine.Length > 0 ? firstLine[0] : "GET";
+                var path = firstLine.Length > 1 ? firstLine[1] : "/";
+                var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var contentLength = 0;
+                for (var i = 1; i < lines.Length; i++)
+                {
+                    var colon = lines[i].IndexOf(':');
+                    if (colon <= 0)
+                    {
+                        continue;
+                    }
+
+                    var name = lines[i][..colon].Trim();
+                    var value = lines[i][(colon + 1)..].Trim();
+                    headers[name] = value;
+                    if (name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
+                    {
+                        int.TryParse(value, out contentLength);
+                    }
+                }
+
+                var bodyStart = headerEnd + 4;
+                var already = Math.Max(0, raw.Length - bodyStart);
+                var body = new byte[contentLength];
+                if (already > 0)
+                {
+                    Array.Copy(raw, bodyStart, body, 0, Math.Min(already, contentLength));
+                }
+
+                var remaining = contentLength - Math.Min(already, contentLength);
+                var offset = Math.Min(already, contentLength);
+                while (remaining > 0)
+                {
+                    var read = await stream.ReadAsync(body.AsMemory(offset, remaining), _cts.Token).ConfigureAwait(false);
+                    if (read <= 0)
+                    {
+                        break;
+                    }
+
+                    offset += read;
+                    remaining -= read;
+                }
+
+                var captured = new CapturedRequest(method, path, Encoding.UTF8.GetString(body), headers);
+                Requests.Enqueue(captured);
                 Interlocked.Increment(ref _requestCount);
-                var response = _routes.TryGetValue(path, out var mapped)
-                    ? mapped
+                var response = _routes.TryGetValue(path, out var handler)
+                    ? handler(captured)
                     : new TestResponse(404, Encoding.UTF8.GetBytes("not found"), "text/plain");
                 if (response.DelayMs > 0)
                 {
@@ -262,7 +317,10 @@ internal sealed class TestHttpServer : IAsyncDisposable
                 var reason = response.StatusCode switch
                 {
                     200 => "OK",
+                    401 => "Unauthorized",
+                    402 => "Payment Required",
                     404 => "Not Found",
+                    429 => "Too Many Requests",
                     500 => "Internal Server Error",
                     _ => "Status",
                 };
@@ -279,6 +337,20 @@ internal sealed class TestHttpServer : IAsyncDisposable
                 // A closed client connection must not break the test server.
             }
         }
+    }
+
+    private static int FindHeaderEnd(byte[] buffer, int length)
+    {
+        for (var i = 0; i + 3 < length; i++)
+        {
+            if (buffer[i] == (byte)'\r' && buffer[i + 1] == (byte)'\n' &&
+                buffer[i + 2] == (byte)'\r' && buffer[i + 3] == (byte)'\n')
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     public async ValueTask DisposeAsync()
@@ -308,6 +380,10 @@ internal sealed class FakeWingetClient : IWingetClient
     public string UpgradeOutput { get; set; } = "Successfully installed";
     public int UpgradeCalls { get; private set; }
     public List<string> UpgradedPackages { get; } = new();
+    public int UninstallExitCode { get; set; }
+    public string UninstallOutput { get; set; } = "Successfully uninstalled";
+    public int UninstallCalls { get; private set; }
+    public List<string> UninstalledPackages { get; } = new();
 
     public Task<string> GetVersionAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(IsAvailable ? "v9.9.9-test" : string.Empty);
@@ -327,6 +403,17 @@ internal sealed class FakeWingetClient : IWingetClient
         UpgradedPackages.Add($"{packageId}@{version}");
         onOutput?.Invoke(UpgradeOutput);
         return Task.FromResult(new WingetCommandResult(UpgradeExitCode, UpgradeOutput, false));
+    }
+
+    public Task<WingetCommandResult> UninstallAsync(
+        string packageId,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        UninstallCalls++;
+        UninstalledPackages.Add(packageId);
+        onOutput?.Invoke(UninstallOutput);
+        return Task.FromResult(new WingetCommandResult(UninstallExitCode, UninstallOutput, false));
     }
 }
 

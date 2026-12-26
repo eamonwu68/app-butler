@@ -57,10 +57,13 @@ internal static class FixtureScenario
         d => d.Id,
         d => d.InitialVersion,
         StringComparer.Ordinal);
+    private static readonly HashSet<string> HiddenApps = new(StringComparer.Ordinal);
 
     public static FixtureAppDefinition? Find(string id) => Definitions.FirstOrDefault(d => d.Id == id);
     public static string CurrentVersion(string id) => CurrentVersions.TryGetValue(id, out var version) ? version : "0.0.0";
     public static void SetCurrentVersion(string id, string version) => CurrentVersions[id] = version;
+    public static bool IsHidden(string id) => HiddenApps.Contains(id);
+    public static void Hide(string id) => HiddenApps.Add(id);
 
     public static void SeedHistory(HistoryStore store)
     {
@@ -161,6 +164,11 @@ internal sealed class FixtureScanner : IAppScanner
         var result = new List<InstalledApp>();
         foreach (var definition in FixtureScenario.Definitions)
         {
+            if (FixtureScenario.IsHidden(definition.Id))
+            {
+                continue;
+            }
+
             realByName.TryGetValue(TextNormalizer.NormalizeName(definition.LookupName), out var real);
             var app = real is null
                 ? new InstalledApp
@@ -200,6 +208,15 @@ internal sealed class FixtureScanner : IAppScanner
 
 internal sealed class FixtureChecker : IUpdateChecker
 {
+    private readonly CustomSourceRegistry? _customSources;
+    private readonly WebPageSniffer? _webSniffer;
+
+    public FixtureChecker(CustomSourceRegistry? customSources = null, WebPageSniffer? webSniffer = null)
+    {
+        _customSources = customSources;
+        _webSniffer = webSniffer;
+    }
+
     public async Task<CheckReport> CheckAsync(
         IReadOnlyList<InstalledApp> apps,
         IProgress<string>? progress = null,
@@ -285,6 +302,78 @@ internal sealed class FixtureChecker : IUpdateChecker
                 app.SourceName = string.Empty;
                 app.WingetId = string.Empty;
                 report.UnknownCount++;
+            }
+        }
+
+        if (_customSources is not null && _webSniffer is not null)
+        {
+            foreach (var app in apps)
+            {
+                var source = _customSources.FindByAppId(app.Id);
+                if (source is null)
+                {
+                    continue;
+                }
+
+                var previousState = app.UpdateState;
+                try
+                {
+                    progress?.Report("正在读取已绑定的官网页面…");
+                    var result = await _webSniffer.ProbeAsync(app, source, null, cancellationToken).ConfigureAwait(false);
+                    _customSources.Upsert(source);
+                    if (result is null || !VersionComparer.IsKnown(result.LatestVersion))
+                    {
+                        continue;
+                    }
+
+                    var host = Uri.TryCreate(source.PageUrl, UriKind.Absolute, out var uri) ? uri.Host : "官网";
+                    var sourceName = "网页嗅探 · " + host;
+                    if (previousState == UpdateState.Available) report.AvailableCount--;
+                    else if (previousState == UpdateState.UpToDate) report.UpToDateCount--;
+                    else report.UnknownCount--;
+                    var newer = VersionComparer.Compare(result.LatestVersion, app.InstalledVersion) > 0;
+                    app.SourceKind = InstallSourceKind.CustomWeb;
+                    app.SourceName = sourceName;
+                    app.ReleaseNotesUrl = source.PageUrl;
+                    app.WingetId = string.Empty;
+                    app.UpdateError = string.Empty;
+                    if (newer)
+                    {
+                        app.UpdateState = UpdateState.Available;
+                        app.LatestVersion = result.LatestVersion;
+                        app.UpdatePlan = new UpdatePlan
+                        {
+                            Mode = InstallMode.DirectDownload,
+                            SourceKind = InstallSourceKind.CustomWeb,
+                            SourceName = sourceName,
+                            TargetVersion = result.LatestVersion,
+                            InstallerUrl = result.DownloadUrl,
+                            Sha256 = result.Sha256,
+                            InstallerType = string.IsNullOrEmpty(result.InstallerType) ? "auto" : result.InstallerType,
+                            Arguments = string.Empty,
+                            AllowSignatureFallback = true,
+                            InferInstallerType = true,
+                            Scope = app.Scope,
+                            ProviderDetail = $"UI 验收夹具：官网页面由真实 WebPageSniffer 读取（{result.ExtractMethod}），但更新仍为模拟执行。",
+                        };
+                        report.AvailableCount++;
+                    }
+                    else
+                    {
+                        app.UpdateState = UpdateState.UpToDate;
+                        app.LatestVersion = app.InstalledVersion;
+                        app.UpdatePlan = null;
+                        report.UpToDateCount++;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _customSources.Upsert(source);
+                    if (previousState == UpdateState.Unknown && string.IsNullOrWhiteSpace(app.UpdateError))
+                    {
+                        app.UpdateError = "网页源暂不可用：" + ex.Message;
+                    }
+                }
             }
         }
 
@@ -392,5 +481,46 @@ internal sealed class FixtureRunner : IUpdateRunner
     }
 
     private static string FormatSize(long bytes) => (bytes / (1024.0 * 1024)).ToString("F1", CultureInfo.InvariantCulture) + " MB";
+}
+
+internal sealed class FixtureUninstaller : IAppUninstaller
+{
+    private readonly HistoryStore _history;
+
+    public FixtureUninstaller(HistoryStore history)
+    {
+        _history = history;
+    }
+
+    public async Task<HistoryRecord> RunAsync(InstalledApp app, Action<string>? onProgress = null, CancellationToken cancellationToken = default)
+    {
+        var startedAt = DateTimeOffset.Now;
+        onProgress?.Invoke("正在准备静默卸载…");
+        await Task.Delay(480, cancellationToken).ConfigureAwait(false);
+        onProgress?.Invoke("正在调用 winget 或应用自带卸载程序…");
+        await Task.Delay(900, cancellationToken).ConfigureAwait(false);
+        FixtureScenario.Hide(app.Id);
+        var log = $"[AppButler UI Fixture] {startedAt:O} 静默卸载 {app.Name}（{app.InstalledVersion}）\n[Uninstall] winget uninstall --id 示例包 --exact --silent\n[Uninstaller] exit=0\n[AppButler UI Fixture] 此记录仅用于界面验收，未卸载任何真实软件。";
+        var record = new HistoryRecord
+        {
+            Operation = OperationKind.Uninstall,
+            AppId = app.Id,
+            AppName = app.Name,
+            AppIconPath = app.IconPath,
+            FromVersion = app.InstalledVersion,
+            ToVersion = string.Empty,
+            SourceName = "UI 验收夹具 · 静默卸载",
+            SourceKind = InstallSourceKind.SystemUninstaller,
+            StartedAt = startedAt,
+            FinishedAt = DateTimeOffset.Now,
+            Outcome = UpdateOutcome.Success,
+            ExitCode = 0,
+            Note = "UI 验收模拟卸载，未卸载任何真实软件。",
+            Log = log,
+        };
+        _history.Add(record);
+        onProgress?.Invoke("卸载完成");
+        return record;
+    }
 }
 #endif

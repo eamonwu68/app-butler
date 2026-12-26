@@ -30,6 +30,15 @@ public partial class App : System.Windows.Application
 #endif
         paths.EnsureCreated();
         Log.Initialize(paths);
+        if (!ElevationHelper.CanInstallUpdates)
+        {
+            var preflight = new PreflightWindow();
+            MainWindow = preflight;
+            preflight.ShowDialog();
+            Shutdown();
+            return;
+        }
+
         try
         {
             var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(paths.DataDir.ToLowerInvariant())))[..14];
@@ -48,23 +57,30 @@ public partial class App : System.Windows.Application
             var settingsStore = new SettingsStore(paths.SettingsFile);
             var stateStore = new StateStore(paths.StateFile);
             var historyStore = new HistoryStore(paths.HistoryFile);
+            var customSources = new CustomSourceRegistry(paths.CustomSourcesFile);
+            var http = Http.CreateClient();
+            var aiClient = new DeepSeekClient(http);
+            var aiProvider = new AiOptionsProvider();
+            var webSniffer = new WebPageSniffer(http, aiClient, () => aiProvider.Current);
 #if UI_FIXTURE
             FixtureScenario.SeedHistory(historyStore);
             var icons = new IconService(paths.IconsDir);
             IAppScanner scanner = new FixtureScanner(new RegistryAppScanner(icons));
-            IUpdateChecker checkService = new FixtureChecker();
+            IUpdateChecker checkService = new FixtureChecker(customSources, webSniffer);
             IUpdateRunner runner = new FixtureRunner(historyStore);
+            IAppUninstaller uninstaller = new FixtureUninstaller(historyStore);
 #else
-            var http = Http.CreateClient();
             var winget = new WingetClient();
             var icons = new IconService(paths.IconsDir);
             IAppScanner scanner = new RegistryAppScanner(icons);
-            IUpdateChecker checkService = new UpdateCheckService(winget, OfficialSources.CreateDefault(http));
+            IUpdateChecker checkService = new UpdateCheckService(winget, OfficialSources.CreateDefault(http), customSources, webSniffer);
             var resolver = new UpdatePlanResolver(http);
             var downloader = new DownloadService(http);
             IUpdateRunner runner = new BatchUpdateRunner(resolver, downloader, winget, historyStore, paths);
+            IAppUninstaller uninstaller = new AppUninstallService(winget, historyStore, paths);
 #endif
-            var viewModel = new MainViewModel(paths, settingsStore, stateStore, historyStore, scanner, checkService, runner);
+            var viewModel = new MainViewModel(paths, settingsStore, stateStore, historyStore, scanner, checkService, runner,
+                customSources, webSniffer, aiClient, aiProvider, uninstaller);
             var startMinimized = e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
             var window = new MainWindow(viewModel, startMinimized);
             MainWindow = window;

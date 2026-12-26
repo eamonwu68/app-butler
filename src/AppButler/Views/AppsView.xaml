@@ -34,6 +34,8 @@
                                  IsChecked="{Binding AppFilter, Converter={StaticResource EqualsConverter}, ConverterParameter=UpToDate, Mode=TwoWay}" />
                     <RadioButton Style="{StaticResource FilterChipStyle}" GroupName="AppFilterGroup" Content="{Binding UnknownFilterLabel}"
                                  IsChecked="{Binding AppFilter, Converter={StaticResource EqualsConverter}, ConverterParameter=Unknown, Mode=TwoWay}" />
+                    <RadioButton Style="{StaticResource FilterChipStyle}" GroupName="AppFilterGroup" Content="{Binding ExcludedFilterLabel}"
+                                 IsChecked="{Binding AppFilter, Converter={StaticResource EqualsConverter}, ConverterParameter=Excluded, Mode=TwoWay}" />
                 </StackPanel>
             </ScrollViewer>
             <TextBlock Grid.Column="2" Text="{Binding FilteredAppsCountLabel}" Style="{StaticResource CaptionText}"
@@ -55,6 +57,7 @@
                             <ColumnDefinition Width="118" />
                             <ColumnDefinition Width="124" />
                             <ColumnDefinition Width="112" />
+                            <ColumnDefinition Width="38" />
                             <ColumnDefinition Width="22" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="应用" Style="{StaticResource CaptionText}" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -79,6 +82,7 @@
                                         <ColumnDefinition Width="118" />
                                         <ColumnDefinition Width="124" />
                                         <ColumnDefinition Width="112" />
+                                        <ColumnDefinition Width="38" />
                                         <ColumnDefinition Width="22" />
                                     </Grid.ColumnDefinitions>
                                     <controls:AppIcon Width="40" Height="40" Initial="{Binding Initial}" IconPath="{Binding IconPath}" />
@@ -100,7 +104,11 @@
                                             HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip="{Binding SourceTooltip}">
                                         <TextBlock Text="{Binding SourceShort}" Foreground="{Binding SourceForeground}" FontSize="11" FontWeight="SemiBold" />
                                     </Border>
-                                    <TextBlock Grid.Column="6" Text="&#xE76C;" Style="{StaticResource Glyph}" FontSize="10" Foreground="#B1C0B8" VerticalAlignment="Center" />
+                                    <Button Grid.Column="6" Style="{StaticResource WindowButton}" Width="30" Height="28" FontSize="12"
+                                            Foreground="{StaticResource DangerBrush}" Content="&#xE74D;" ToolTip="静默卸载此应用"
+                                            Command="{Binding DataContext.RequestUninstallCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" />
+                                    <TextBlock Grid.Column="7" Text="&#xE76C;" Style="{StaticResource Glyph}" FontSize="10" Foreground="#B1C0B8" VerticalAlignment="Center" />
                                 </Grid>
                             </Border>
                             <DataTemplate.Triggers>
@@ -185,6 +193,47 @@
                             <TextBlock Text="更新方式" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource InkSoftBrush}" Margin="0,18,0,7" />
                             <TextBlock Text="{Binding SelectedApp.SourceDetail}" Style="{StaticResource SecondaryText}" FontSize="12.5" LineHeight="20" />
 
+                            <!-- Optional official page binding + rule/AI web sniffing -->
+                            <Border Background="#FAF7FF" BorderBrush="#E6DDF8" BorderThickness="1" CornerRadius="14" Padding="14,13" Margin="0,15,0,0">
+                                <StackPanel>
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE774;" Style="{StaticResource Glyph}" FontSize="13" Foreground="#6D4FC7" Margin="0,0,7,0" />
+                                            <TextBlock Text="官网地址与网页嗅探" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
+                                        </StackPanel>
+                                        <Border Background="#F0EBFF" CornerRadius="8" Padding="7,2" HorizontalAlignment="Right">
+                                            <TextBlock Text="可选增强" Foreground="#6D4FC7" FontSize="10.5" FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock Text="暂无更新源？用 Bing 找到官网，把官网地址粘贴到这里。之后每次检查都会重新读取该页面，也可在设置中配置自己的 DeepSeek API Key 来增强识别。"
+                                               Style="{StaticResource SecondaryText}" FontSize="12" LineHeight="19" Margin="0,8,0,0" />
+                                    <Button Style="{StaticResource SmallButton}" Command="{Binding OpenBingSearchCommand}" CommandParameter="{Binding SelectedApp}"
+                                            HorizontalAlignment="Left" Margin="0,10,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE774;" Style="{StaticResource Glyph}" FontSize="11" Margin="0,0,6,0" />
+                                            <TextBlock Text="用 Bing 搜索官网" FontSize="12" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Grid Margin="0,9,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Style="{StaticResource SearchTextBoxStyle}" Padding="12,7,8,7" FontSize="12"
+                                                 Text="{Binding CustomSourceUrlInput, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="粘贴官网下载页或版本页地址，例如 https://example.com/download" />
+                                        <Button Grid.Column="1" Style="{StaticResource SmallPrimaryButton}" Command="{Binding SniffCustomSourceCommand}"
+                                                Content="{Binding SniffButtonLabel}" Margin="7,0,0,0" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding CustomSourceStatusText}" Style="{StaticResource CaptionText}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding SniffStatusText}" Foreground="{StaticResource AccentDarkBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,6,0,0"
+                                               Visibility="{Binding HasSniffStatus, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    <Button Style="{StaticResource LinkButtonStyle}" Command="{Binding RemoveCustomSourceCommand}" Content="移除自定义源"
+                                            HorizontalAlignment="Left" Margin="-8,4,0,0"
+                                            Visibility="{Binding HasSelectedCustomSource, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                </StackPanel>
+                            </Border>
+
                             <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,18,0,14" />
                             <TextBlock Text="应用信息" Style="{StaticResource RowTitle}" FontSize="13" Margin="0,0,0,8" />
 
@@ -267,9 +316,65 @@
                                 <Button Style="{StaticResource LinkButtonStyle}" Command="{Binding OpenUrlCommand}" CommandParameter="{Binding SelectedApp.ReleaseNotesUrl}"
                                         Content="查看发布页" Visibility="{Binding SelectedApp.HasReleaseNotes, Converter={StaticResource BoolToVisibilityConverter}}" />
                             </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,2">
+                                <Button Style="{StaticResource DangerSoftButton}" Command="{Binding RequestUninstallCommand}" CommandParameter="{Binding SelectedApp}" Padding="13,9">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" FontSize="12" Margin="0,0,6,0" />
+                                        <TextBlock Text="静默卸载" FontSize="12.5" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource SecondaryButton}" Command="{Binding ToggleExclusionCommand}" CommandParameter="{Binding SelectedApp}"
+                                        Content="{Binding SelectedApp.ExclusionActionText}" Padding="13,9" Margin="8,0,0,0"
+                                        Visibility="{Binding SelectedApp.CanExclude, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Silent uninstall confirmation / progress overlay -->
+        <Grid Grid.RowSpan="2" Panel.ZIndex="40" Visibility="{Binding IsUninstallOverlayVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+            <Border Background="#66101E18" />
+            <Border Width="446" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource SurfaceBrush}"
+                    CornerRadius="18" BorderBrush="{StaticResource BorderStrongBrush}" BorderThickness="1" Padding="26,22">
+                <StackPanel>
+                    <Border Width="50" Height="50" CornerRadius="25" Background="{StaticResource DangerSoftBrush}" HorizontalAlignment="Left">
+                        <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" FontSize="19" Foreground="{StaticResource DangerBrush}" />
+                    </Border>
+                    <TextBlock Text="静默卸载应用" FontSize="19" FontWeight="Bold" Foreground="{StaticResource InkBrush}" Margin="0,14,0,0" />
+                    <TextBlock Text="卸载会在后台静默执行，不会弹出卸载向导，通常无法撤销。" Style="{StaticResource SecondaryText}" Margin="0,6,0,0" />
+
+                    <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="13" Padding="13,11" Margin="0,15,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:AppIcon Width="42" Height="42" Initial="{Binding PendingUninstall.Initial}" IconPath="{Binding PendingUninstall.IconPath}" />
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding PendingUninstall.Name}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Style="{StaticResource CaptionText}" Margin="0,3,0,0">
+                                    <Run Text="当前版本 " /><Run Text="{Binding PendingUninstall.InstalledVersionDisplay, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding PendingUninstall.PublisherDisplay, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="#FFF9EC" CornerRadius="10" Padding="11,9" Margin="0,12,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE946;" Style="{StaticResource Glyph}" FontSize="12" Foreground="#B45309" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding UninstallStatusText}" Foreground="#805213" FontSize="12" TextWrapping="Wrap" MaxWidth="345" />
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding CancelUninstallCommand}" Content="取消" Padding="18,9"
+                                IsEnabled="{Binding CanCancelUninstall}" />
+                        <Button Style="{StaticResource DangerButton}" Command="{Binding ConfirmUninstallCommand}" Content="{Binding ConfirmUninstallLabel}"
+                                Padding="18,9" Margin="10,0,0,0" IsEnabled="{Binding CanConfirmUninstall}" />
+                    </StackPanel>
+                </StackPanel>
             </Border>
         </Grid>
     </Grid>

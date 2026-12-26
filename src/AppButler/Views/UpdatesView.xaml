@@ -125,16 +125,28 @@
                                         <TextBlock Text="&#xE72A;" Style="{StaticResource Glyph}" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="8,0" />
                                         <TextBlock Text="{Binding LatestVersionDisplay}" Foreground="{StaticResource AccentDarkBrush}" FontSize="19" FontWeight="Bold" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <Border Background="#F4F8F5" CornerRadius="8" Padding="8,3" Margin="0,8,0,0" HorizontalAlignment="Right"
-                                            Visibility="{Binding HasReleaseNotes, Converter={StaticResource BoolToVisibilityConverter}}">
-                                        <Button Style="{StaticResource LinkButtonStyle}" Padding="0" Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                CommandParameter="{Binding ReleaseNotesUrl}">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,7,0,0">
+                                        <Border Background="#FFF4DE" CornerRadius="7" Padding="7,3" VerticalAlignment="Center" ToolTip="更新列表按版本差距从大到小优先排列">
+                                            <TextBlock Text="{Binding GapBadgeText}" Foreground="#A16207" FontSize="10.5" FontWeight="SemiBold" />
+                                        </Border>
+                                        <Button Style="{StaticResource LinkButtonStyle}" Padding="7,3" Foreground="{StaticResource InkSoftBrush}"
+                                                Command="{Binding DataContext.ExcludeUpdateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" ToolTip="不再提示此应用的更新，可在设置或我的应用中恢复">
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="查看发布说明" FontSize="11" />
-                                                <TextBlock Text="&#xE8A7;" Style="{StaticResource Glyph}" FontSize="9" Margin="5,0,0,0" />
+                                                <TextBlock Text="&#xE738;" Style="{StaticResource Glyph}" FontSize="10" Margin="0,0,4,0" />
+                                                <TextBlock Text="排除" FontSize="11" />
                                             </StackPanel>
                                         </Button>
-                                    </Border>
+                                        <Button Style="{StaticResource LinkButtonStyle}" Padding="7,3"
+                                                Visibility="{Binding HasReleaseNotes, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding ReleaseNotesUrl}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="发布说明" FontSize="11" />
+                                                <TextBlock Text="&#xE8A7;" Style="{StaticResource Glyph}" FontSize="9" Margin="4,0,0,0" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
                         </Border>

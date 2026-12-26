@@ -37,6 +37,7 @@ public sealed class UpdateItemViewModel : ObservableObject
     public string PublisherDisplay => App.PublisherDisplay;
     public string InstalledVersionDisplay => App.InstalledVersionDisplay;
     public string LatestVersionDisplay => App.LatestVersionDisplay;
+    public string GapBadgeText => App.GapBadgeText;
     public string SourceShort => App.SourceShort;
     public string SourceBackground => App.SourceBackground;
     public string SourceForeground => App.SourceForeground;

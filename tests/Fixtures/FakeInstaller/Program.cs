@@ -34,4 +34,9 @@ if (options.TryGetValue("target", out var targetDir) && !string.IsNullOrWhiteSpa
     await File.WriteAllTextAsync(Path.Combine(targetDir, "installed-version.txt"), payload);
 }
 
+if (options.TryGetValue("remove-file", out var removeFile) && !string.IsNullOrWhiteSpace(removeFile) && File.Exists(removeFile))
+{
+    File.Delete(removeFile);
+}
+
 return options.TryGetValue("exit-code", out var exitText) && int.TryParse(exitText, out var exitCode) ? exitCode : 0;
