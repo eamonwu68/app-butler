@@ -23,5 +23,6 @@ public interface IUpdateRunner
     Task<IReadOnlyList<HistoryRecord>> RunAsync(
         IReadOnlyList<UpdateRequest> requests,
         Action<UpdateProgress>? onProgress = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        UpdateRunOptions? options = null);
 }

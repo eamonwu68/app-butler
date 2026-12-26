@@ -33,7 +33,8 @@ public sealed class BatchUpdateRunner : IUpdateRunner
     public async Task<IReadOnlyList<HistoryRecord>> RunAsync(
         IReadOnlyList<UpdateRequest> requests,
         Action<UpdateProgress>? onProgress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        UpdateRunOptions? options = null)
     {
         if (requests.Count == 0)
         {
@@ -45,26 +46,93 @@ public sealed class BatchUpdateRunner : IUpdateRunner
             throw new InvalidOperationException("静默安装需要管理员权限，请重新以管理员身份运行应用管家。");
         }
 
-        var records = new List<HistoryRecord>();
-        foreach (var request in requests)
-        {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                break;
-            }
+        options ??= new UpdateRunOptions();
+        var maxConcurrency = options.NormalizedMaxConcurrency;
+        var pauseGate = options.PauseGate;
+        var records = new HistoryRecord?[requests.Count];
+        var nextIndex = -1;
+        var workerCount = Math.Min(maxConcurrency, requests.Count);
 
-            var record = await RunOneAsync(request, onProgress, cancellationToken).ConfigureAwait(false);
-            _history.Add(record);
-            records.Add(record);
+        async Task WorkerAsync()
+        {
+            try
+            {
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    if (pauseGate is not null)
+                    {
+                        await pauseGate.WaitWhilePausedAsync(cancellationToken).ConfigureAwait(false);
+                    }
+
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        break;
+                    }
+
+                    var position = Interlocked.Increment(ref nextIndex);
+                    if (position >= requests.Count)
+                    {
+                        break;
+                    }
+
+                    var record = await RunOneAsync(requests[position], onProgress, cancellationToken, pauseGate).ConfigureAwait(false);
+                    _history.Add(record);
+                    records[position] = record;
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Remaining queue slots are recorded as cancelled below.
+            }
         }
 
-        return records;
+        await Task.WhenAll(Enumerable.Range(0, workerCount).Select(_ => WorkerAsync())).ConfigureAwait(false);
+
+        for (var position = 0; position < requests.Count; position++)
+        {
+            if (records[position] is not null)
+            {
+                continue;
+            }
+
+            var request = requests[position];
+            var app = request.App;
+            var now = DateTimeOffset.Now;
+            var cancelled = new HistoryRecord
+            {
+                AppId = app.Id,
+                AppName = app.Name,
+                AppIconPath = app.IconPath,
+                FromVersion = app.InstalledVersion,
+                ToVersion = app.LatestVersion,
+                SourceName = string.IsNullOrWhiteSpace(app.SourceName) ? "批量更新" : app.SourceName,
+                SourceKind = app.SourceKind,
+                StartedAt = now,
+                FinishedAt = now,
+                Outcome = UpdateOutcome.Cancelled,
+                Error = "批量更新已取消，任务尚未开始。",
+                Log = "[AppButler] 队列在任务开始前被取消；未下载或执行安装。",
+                DownloadUrl = app.UpdatePlan?.InstallerUrl ?? string.Empty,
+                Sha256 = app.UpdatePlan?.Sha256 ?? string.Empty,
+            };
+            _history.Add(cancelled);
+            records[position] = cancelled;
+            onProgress?.Invoke(new UpdateProgress
+            {
+                Index = request.Index,
+                Stage = "Cancelled",
+                Message = cancelled.Error,
+            });
+        }
+
+        return records.Select(r => r!).ToList();
     }
 
     public async Task<HistoryRecord> RunOneAsync(
         UpdateRequest request,
         Action<UpdateProgress>? onProgress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        UpdatePauseGate? pauseGate = null)
     {
         var app = request.App;
         var index = request.Index;
@@ -95,8 +163,26 @@ public sealed class BatchUpdateRunner : IUpdateRunner
             });
         }
 
+        async Task WaitIfPausedAsync()
+        {
+            if (pauseGate is null)
+            {
+                return;
+            }
+
+            if (pauseGate.IsPaused)
+            {
+                Report("Paused", "已暂停，等待继续…");
+            }
+
+            await pauseGate.WaitWhilePausedAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        async Task WaitBeforeReadAsync(CancellationToken token) => await WaitIfPausedAsync().ConfigureAwait(false);
+
         try
         {
+            await WaitIfPausedAsync().ConfigureAwait(false);
             Report("Preparing", "正在准备更新方案…");
             plan = await _resolver.ResolveAsync(app, cancellationToken).ConfigureAwait(false);
             if (plan is null)
@@ -109,6 +195,7 @@ public sealed class BatchUpdateRunner : IUpdateRunner
             log.AppendLine($"[AppButler] {DateTimeOffset.Now:O} 开始更新 {app.Name}：{Display(app.InstalledVersion)} → {Display(app.LatestVersion)}");
             log.AppendLine($"[Provider] {plan.SourceName} ({plan.SourceKind})");
 
+            await WaitIfPausedAsync().ConfigureAwait(false);
             if (plan.Mode == InstallMode.DirectDownload)
             {
                 if (string.IsNullOrWhiteSpace(plan.Sha256) && !plan.AllowSignatureFallback)
@@ -138,7 +225,8 @@ public sealed class BatchUpdateRunner : IUpdateRunner
                     plan.Sha256,
                     preferredFileName: null,
                     progress: progress,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                    cancellationToken: cancellationToken,
+                    waitIfPaused: WaitBeforeReadAsync).ConfigureAwait(false);
                 installerPath = downloaded.FilePath;
                 downloadedBytes = downloaded.Size;
                 sha256 = downloaded.Sha256;
@@ -160,6 +248,7 @@ public sealed class BatchUpdateRunner : IUpdateRunner
                     log.AppendLine($"[Authenticode] valid signer: {signer}");
                 }
 
+                await WaitIfPausedAsync().ConfigureAwait(false);
                 Report("Installing", "校验通过，正在静默安装…", 100, downloaded.Size, downloaded.Size);
                 var usesMsiExec = plan.UsesMsiExec;
                 var argumentsTemplate = plan.Arguments ?? string.Empty;
@@ -218,6 +307,7 @@ public sealed class BatchUpdateRunner : IUpdateRunner
                     throw new InvalidOperationException("缺少 Winget 包标识符，无法自动升级。");
                 }
 
+                await WaitIfPausedAsync().ConfigureAwait(false);
                 Report("Downloading", "正在由 winget 下载并安装（全过程自动进行）…");
                 log.AppendLine($"[Command] winget upgrade --id {plan.WingetId} --exact --version {plan.TargetVersion} --silent");
                 var started = Stopwatch.StartNew();

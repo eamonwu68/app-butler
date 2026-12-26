@@ -1,14 +1,16 @@
 {
-  "executedAt": "2026-12-26T14:08:11.2717271+08:00",
-  "elapsedSeconds": 3.1,
-  "appCount": 226,
+  "executedAt": "2026-12-26T14:37:03.2026067+08:00",
+  "elapsedSeconds": 5.9,
+  "appCount": 217,
   "report": {
-    "CheckedAt": "2026-12-26T14:08:10.717185+08:00",
+    "CheckedAt": "2026-12-26T14:37:02.7197314+08:00",
     "WingetAvailable": true,
     "WingetStatus": "winget v1.30.320 已就绪",
-    "OfficialSourceErrors": 0,
-    "Notices": [],
-    "AvailableCount": 62,
+    "OfficialSourceErrors": 1,
+    "Notices": [
+      "Visual Studio Code 官网更新接口：The SSL connection could not be established, see inner exception."
+    ],
+    "AvailableCount": 53,
     "UpToDateCount": 34,
     "UnknownCount": 130
   },
@@ -25,14 +27,6 @@
       "SourceName": "Git for Windows 官方 GitHub 发布",
       "url": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/Git-2.56.1.2-64-bit.exe",
       "sha256": "4666c08263a3d9e2b2631cc27a4b4b4fac67ce9815470b8fe10219dc09bd8b1f"
-    },
-    {
-      "Name": "Microsoft Visual Studio Code (User)",
-      "installed": "1.150.0",
-      "latest": "1.151.1",
-      "SourceName": "Visual Studio Code 官网更新接口",
-      "url": "https://vscode.download.prss.microsoft.com/dbazure/download/stable/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/VSCodeUserSetup-x64-1.151.1.exe",
-      "sha256": "d83d74ea0a886445c3860b73c7d4ca2ee8c346e89540f0419b4e122f9bb8f4da"
     }
   ],
   "updates": [
@@ -79,28 +73,6 @@
       "sourceKind": "WingetManifest",
       "InstallLocation": "D:\\Program Files\\Billfish\\",
       "RegistryPath": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{5D1C4995-CFC4-4212-8358-E5B69581BEA0}_is1"
-    },
-    {
-      "Name": "Buzz version 1.2.0",
-      "Publisher": "",
-      "installed": "1.2.0",
-      "latest": "1.4.5",
-      "WingetId": "ChidiWilliams.Buzz",
-      "SourceName": "winget 官方清单",
-      "sourceKind": "WingetManifest",
-      "InstallLocation": "E:\\Program Files (x86)\\Buzz\\",
-      "RegistryPath": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{574290A2-EF7C-4845-85F3-BFF2F011A580}_is1"
-    },
-    {
-      "Name": "CapCut",
-      "Publisher": "Bytedance Pte. Ltd.",
-      "installed": "2.1.0.405",
-      "latest": "10.1.0.4336",
-      "WingetId": "ByteDance.CapCut",
-      "SourceName": "winget 官方清单",
-      "sourceKind": "WingetManifest",
-      "InstallLocation": "",
-      "RegistryPath": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CapCut"
     },
     {
       "Name": "DB Browser for SQLite",
@@ -295,8 +267,8 @@
       "installed": "1.150.0",
       "latest": "1.151.1",
       "WingetId": "Microsoft.VisualStudioCode",
-      "SourceName": "Visual Studio Code 官网更新接口",
-      "sourceKind": "Official",
+      "SourceName": "winget 官方清单",
+      "sourceKind": "WingetManifest",
       "InstallLocation": "C:\\Users\\eamonwu68\\AppData\\Local\\Programs\\Microsoft VS Code\\",
       "RegistryPath": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{771FD6B0-FA20-440A-A002-3B3BAC16DC50}_is1"
     },
@@ -365,17 +337,6 @@
       "sourceKind": "WingetManifest",
       "InstallLocation": "",
       "RegistryPath": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\fcdf0d7f-424b-5f10-a1c7-a8f643f21adf"
-    },
-    {
-      "Name": "OBS Studio",
-      "Publisher": "OBS Project",
-      "installed": "31.0.3",
-      "latest": "33.0.3",
-      "WingetId": "OBSProject.OBSStudio",
-      "SourceName": "winget 官方清单",
-      "sourceKind": "WingetManifest",
-      "InstallLocation": "",
-      "RegistryPath": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\OBS Studio"
     },
     {
       "Name": "Obsidian",
@@ -455,17 +416,6 @@
       "RegistryPath": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{69012533-AE90-48A1-B7E5-7124E81C4B40}"
     },
     {
-      "Name": "QClaw 0.1.13",
-      "Publisher": "Tencent",
-      "installed": "0.1.13",
-      "latest": "0.3.0",
-      "WingetId": "Tencent.QClaw",
-      "SourceName": "winget 官方清单",
-      "sourceKind": "WingetManifest",
-      "InstallLocation": "",
-      "RegistryPath": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\7f31b88e-3a93-52e3-998b-e3cb65301156"
-    },
-    {
       "Name": "QQ",
       "Publisher": "腾讯科技(深圳)有限公司",
       "installed": "9.9.20.36580",
@@ -486,17 +436,6 @@
       "sourceKind": "WingetManifest",
       "InstallLocation": "",
       "RegistryPath": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{2847114B-5310-4F32-8E22-44DCDFEA77EF}"
-    },
-    {
-      "Name": "Subtitle Edit",
-      "Publisher": "Nikse",
-      "installed": "3.6.12.0",
-      "latest": "5.5.0.0",
-      "WingetId": "Nikse.SubtitleEdit",
-      "SourceName": "winget 官方清单",
-      "sourceKind": "WingetManifest",
-      "InstallLocation": "D:\\Program Files\\Subtitle Edit\\",
-      "RegistryPath": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SubtitleEdit_is1"
     },
     {
       "Name": "SumatraPDF",
@@ -576,17 +515,6 @@
       "RegistryPath": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\JianyingPro"
     },
     {
-      "Name": "千问",
-      "Publisher": "Alibaba Group",
-      "installed": "1.2.4",
-      "latest": "2.3.1",
-      "WingetId": "Alibaba.Qianwen",
-      "SourceName": "winget 官方清单",
-      "sourceKind": "WingetManifest",
-      "InstallLocation": "D:\\Qianwen",
-      "RegistryPath": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\tongyi"
-    },
-    {
       "Name": "哔哩哔哩",
       "Publisher": "哔哩哔哩",
       "installed": "1.17.2",
@@ -596,28 +524,6 @@
       "sourceKind": "WingetManifest",
       "InstallLocation": "",
       "RegistryPath": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\BiliBili"
-    },
-    {
-      "Name": "哔哩哔哩直播姬",
-      "Publisher": "上海幻电信息科技有限公司",
-      "installed": "5.12.0.6942",
-      "latest": "8.20.0.11830",
-      "WingetId": "Bilibili.Livehime",
-      "SourceName": "winget 官方清单",
-      "sourceKind": "WingetManifest",
-      "InstallLocation": "E:\\Program Files\\bililive\\livehime\\5.12.0.6942\\",
-      "RegistryPath": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{06BB8CDE-F4AC-4B22-A680-0F3699CB9912}_is1"
-    },
-    {
-      "Name": "嘉立创EDA",
-      "Publisher": "嘉立创EDA",
-      "installed": "6.5.28",
-      "latest": "6.5.55",
-      "WingetId": "JLC.LCEDA",
-      "SourceName": "winget 官方清单",
-      "sourceKind": "WingetManifest",
-      "InstallLocation": "D:\\Program Files\\lceda\\",
-      "RegistryPath": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{0453E28D-0B50-4B9E-BB01-594F01EEF337}_is1"
     },
     {
       "Name": "微信",
@@ -662,17 +568,6 @@
       "sourceKind": "WingetManifest",
       "InstallLocation": "\"C:\\Users\\eamonwu68\\AppData\\Roaming\\baidu\\BaiduNetdisk\"",
       "RegistryPath": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\百度云管家"
-    },
-    {
-      "Name": "直播伴侣 8.5.3",
-      "Publisher": "ByteDance Inc",
-      "installed": "8.5.3",
-      "latest": "13.6.2",
-      "WingetId": "ByteDance.StreamingTool",
-      "SourceName": "winget 官方清单",
-      "sourceKind": "WingetManifest",
-      "InstallLocation": "",
-      "RegistryPath": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\51d76d93-5c99-52d8-8eaf-e2973435dc9b"
     },
     {
       "Name": "网易云音乐",

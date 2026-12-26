@@ -64,6 +64,97 @@ public sealed class UpdateProgress
     public long? TotalBytes { get; set; }
 }
 
+/// <summary>Cooperative pause gate shared by the batch scheduler, downloads, and the UI.</summary>
+public sealed class UpdatePauseGate
+{
+    private readonly object _sync = new();
+    private TaskCompletionSource _resumeSignal = CreateCompletedSignal();
+    private bool _isPaused;
+
+    public bool IsPaused
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _isPaused;
+            }
+        }
+    }
+
+    public void Pause()
+    {
+        lock (_sync)
+        {
+            if (_isPaused)
+            {
+                return;
+            }
+
+            _isPaused = true;
+            _resumeSignal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+    }
+
+    public void Resume()
+    {
+        TaskCompletionSource? signal = null;
+        lock (_sync)
+        {
+            if (!_isPaused)
+            {
+                return;
+            }
+
+            _isPaused = false;
+            signal = _resumeSignal;
+        }
+
+        signal.TrySetResult();
+    }
+
+    /// <summary>Waits until the gate is open. Returns true when the caller actually had to wait.</summary>
+    public async Task<bool> WaitWhilePausedAsync(CancellationToken cancellationToken = default)
+    {
+        var waited = false;
+        while (true)
+        {
+            Task waitTask;
+            lock (_sync)
+            {
+                if (!_isPaused)
+                {
+                    return waited;
+                }
+
+                waited = true;
+                waitTask = _resumeSignal.Task;
+            }
+
+            await waitTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static TaskCompletionSource CreateCompletedSignal()
+    {
+        var source = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        source.SetResult();
+        return source;
+    }
+}
+
+/// <summary>Options for one batch update run. Concurrency is clamped to 2–10 and defaults to 5.</summary>
+public sealed class UpdateRunOptions
+{
+    public const int DefaultMaxConcurrency = 5;
+    public const int MinMaxConcurrency = 2;
+    public const int MaxMaxConcurrency = 10;
+
+    public int MaxConcurrency { get; set; } = DefaultMaxConcurrency;
+    public UpdatePauseGate? PauseGate { get; set; }
+    public int NormalizedMaxConcurrency => Math.Clamp(MaxConcurrency, MinMaxConcurrency, MaxMaxConcurrency);
+}
+
 public sealed class UpdateItemResult
 {
     public int Index { get; set; }

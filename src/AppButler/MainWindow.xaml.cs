@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private WinForms.NotifyIcon? _trayIcon;
     private bool _allowClose;
     private bool _hiddenToTray;
+    private bool _exitPendingAfterBatch;
     private bool _isCustomMaximized;
     private bool _handlingNativeMaximize;
     private Rect _restoreBounds;
@@ -30,6 +31,7 @@ public partial class MainWindow : Window
         Closing += OnClosing;
         StateChanged += OnStateChanged;
         InitializeTrayIcon();
+        _viewModel.ExitReady += OnExitReady;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -140,16 +142,46 @@ public partial class MainWindow : Window
 
     private void ExitFromTray()
     {
-        if (_viewModel.IsApplying || _viewModel.IsUninstalling)
+        if (_viewModel.IsUninstalling)
         {
             ShowFromTray();
-            _viewModel.ShowToast("操作正在进行中，请等更新或卸载完成后再退出。", ToastKind.Warning);
+            _viewModel.ShowToast("正在静默卸载应用，请等卸载完成后再退出。", ToastKind.Warning);
+            return;
+        }
+
+        if (_viewModel.IsApplying)
+        {
+            if (!_exitPendingAfterBatch)
+            {
+                _exitPendingAfterBatch = true;
+                _viewModel.CancelBatchForExit();
+            }
             return;
         }
 
         _allowClose = true;
         DisposeTray();
         System.Windows.Application.Current.Shutdown();
+    }
+
+    private void OnExitReady()
+    {
+        if (!_exitPendingAfterBatch)
+        {
+            return;
+        }
+
+        _exitPendingAfterBatch = false;
+        _allowClose = true;
+        DisposeTray();
+        if (_hiddenToTray)
+        {
+            System.Windows.Application.Current.Shutdown();
+        }
+        else
+        {
+            Close();
+        }
     }
 
     private void DisposeTray()
@@ -180,17 +212,28 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_viewModel.IsApplying || _viewModel.IsUninstalling)
-        {
-            e.Cancel = true;
-            _viewModel.ShowToast("操作正在进行中，完成前不会退出应用管家。", ToastKind.Warning);
-            return;
-        }
-
         if (_viewModel.MinimizeToTray)
         {
             e.Cancel = true;
             HideToTray();
+            return;
+        }
+
+        if (_viewModel.IsUninstalling)
+        {
+            e.Cancel = true;
+            _viewModel.ShowToast("正在静默卸载应用，请等卸载完成后再退出。", ToastKind.Warning);
+            return;
+        }
+
+        if (_viewModel.IsApplying)
+        {
+            e.Cancel = true;
+            if (!_exitPendingAfterBatch)
+            {
+                _exitPendingAfterBatch = true;
+                _viewModel.CancelBatchForExit();
+            }
             return;
         }
 

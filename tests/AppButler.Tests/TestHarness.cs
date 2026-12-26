@@ -380,6 +380,8 @@ internal sealed class FakeWingetClient : IWingetClient
     public string UpgradeOutput { get; set; } = "Successfully installed";
     public int UpgradeCalls { get; private set; }
     public List<string> UpgradedPackages { get; } = new();
+    /// <summary>Optional async override used by concurrency/pause tests.</summary>
+    public Func<string, string, CancellationToken, Task<WingetCommandResult>>? UpgradeHandler { get; set; }
     public int UninstallExitCode { get; set; }
     public string UninstallOutput { get; set; } = "Successfully uninstalled";
     public int UninstallCalls { get; private set; }
@@ -393,16 +395,24 @@ internal sealed class FakeWingetClient : IWingetClient
             ? new WingetListResult { Success = true, Rows = Rows.ToList() }
             : new WingetListResult { Success = false, Error = "模拟 winget 不可用" });
 
-    public Task<WingetCommandResult> UpgradeAsync(
+    public async Task<WingetCommandResult> UpgradeAsync(
         string packageId,
         string version,
         CancellationToken cancellationToken = default,
         Action<string>? onOutput = null)
     {
         UpgradeCalls++;
-        UpgradedPackages.Add($"{packageId}@{version}");
+        lock (UpgradedPackages)
+        {
+            UpgradedPackages.Add($"{packageId}@{version}");
+        }
         onOutput?.Invoke(UpgradeOutput);
-        return Task.FromResult(new WingetCommandResult(UpgradeExitCode, UpgradeOutput, false));
+        if (UpgradeHandler is not null)
+        {
+            return await UpgradeHandler(packageId, version, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new WingetCommandResult(UpgradeExitCode, UpgradeOutput, false);
     }
 
     public Task<WingetCommandResult> UninstallAsync(

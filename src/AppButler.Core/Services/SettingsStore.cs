@@ -20,6 +20,11 @@ public sealed class SettingsStore
             settings.CheckIntervalHours = 6;
         }
 
+        if (settings.MaxParallelUpdates is < 2 or > 10)
+        {
+            settings.MaxParallelUpdates = 5;
+        }
+
         return settings;
     }
 

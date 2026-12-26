@@ -47,7 +47,8 @@ public sealed class DownloadService
         string? expectedSha256,
         string? preferredFileName = null,
         IProgress<DownloadProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<CancellationToken, Task>? waitIfPaused = null)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
@@ -78,6 +79,11 @@ public sealed class DownloadService
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.Accept.Clear();
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
+            if (waitIfPaused is not null)
+            {
+                await waitIfPaused(cancellationToken).ConfigureAwait(false);
+            }
+
             using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
@@ -102,8 +108,19 @@ public sealed class DownloadService
                 {
                     progress?.Report(new DownloadProgress(0, total, total > 0 ? 0 : null));
                     int read;
-                    while ((read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken).ConfigureAwait(false)) > 0)
+                    while (true)
                     {
+                        if (waitIfPaused is not null)
+                        {
+                            await waitIfPaused(cancellationToken).ConfigureAwait(false);
+                        }
+
+                        read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken).ConfigureAwait(false);
+                        if (read <= 0)
+                        {
+                            break;
+                        }
+
                         await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                         hasher.AppendData(buffer, 0, read);
                         received += read;

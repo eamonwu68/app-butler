@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:AppButler.Views"
+        xmlns:controls="clr-namespace:AppButler.Controls"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="应用管家"
         Width="1280" Height="826"
@@ -142,6 +143,7 @@
         <Grid Grid.Column="1" Background="{StaticResource CanvasBrush}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="62" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
@@ -179,8 +181,38 @@
                 </Grid>
             </Border>
 
+            <!-- Global batch progress: shown on every tab except Updates, which has its own full banner -->
+            <Border Grid.Row="1" Background="#0F3B2D" Padding="24,10"
+                    Visibility="{Binding IsGlobalBatchBannerVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{Binding BatchStatusText}" Foreground="White" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <ProgressBar Style="{StaticResource RoundedProgressBar}" Value="{Binding BatchProgressValue, Mode=OneWay}" Maximum="100"
+                                     Foreground="{StaticResource AccentMintBrush}" Background="#2A5547" Margin="0,7,0,0" Height="5" />
+                        <TextBlock Text="{Binding BatchPauseHint}" Foreground="#F3D7A0" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Visibility="{Binding IsBatchPauseHintVisible, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding BatchProgressText}" Foreground="#CBE6DA" FontSize="11.5" VerticalAlignment="Center" Margin="16,0,0,0" />
+                    <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Command="{Binding TogglePauseBatchCommand}" Padding="12,7" Margin="14,0,0,0"
+                            MinHeight="34" VerticalAlignment="Center" ToolTip="暂停或继续下载与安装；已经开始运行的安装程序会先完成">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding PauseButtonGlyph}" Style="{StaticResource Glyph}" FontSize="11" Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding PauseButtonLabel}" FontSize="12" />
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="3" Style="{StaticResource LinkButtonStyle}" Foreground="{StaticResource AccentMintBrush}"
+                            Command="{Binding NavigateCommand}" CommandParameter="Updates" Content="查看进度" VerticalAlignment="Center" Margin="6,0,0,0" />
+                </Grid>
+            </Border>
+
             <!-- Pages -->
-            <Grid Grid.Row="1">
+            <Grid Grid.Row="2">
                 <views:DashboardView Visibility="{Binding IsDashboardPage, Converter={StaticResource BoolToVisibilityConverter}}" />
                 <views:AppsView Visibility="{Binding IsAppsPage, Converter={StaticResource BoolToVisibilityConverter}}" />
                 <views:UpdatesView Visibility="{Binding IsUpdatesPage, Converter={StaticResource BoolToVisibilityConverter}}" />
@@ -189,7 +221,7 @@
             </Grid>
 
             <!-- Toast -->
-            <Border Grid.Row="1" Panel.ZIndex="100" Background="{Binding ToastBackground}" CornerRadius="12" Padding="15,11"
+            <Border Grid.Row="2" Panel.ZIndex="100" Background="{Binding ToastBackground}" CornerRadius="12" Padding="15,11"
                     HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24,0,24,24" MaxWidth="720"
                     Visibility="{Binding IsToastVisible, Converter={StaticResource BoolToVisibilityConverter}}" IsHitTestVisible="False">
                 <Border.Effect>
@@ -198,6 +230,51 @@
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="{Binding ToastGlyph}" Style="{StaticResource Glyph}" FontSize="13" Foreground="White" Margin="0,0,9,0" />
                     <TextBlock Text="{Binding ToastText}" Foreground="White" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Global silent-uninstall confirmation / progress overlay (works from any tab) -->
+        <Grid Grid.ColumnSpan="2" Panel.ZIndex="300" Visibility="{Binding IsUninstallOverlayVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+            <Border Background="#66101E18" />
+            <Border Width="446" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource SurfaceBrush}"
+                    CornerRadius="18" BorderBrush="{StaticResource BorderStrongBrush}" BorderThickness="1" Padding="26,22">
+                <StackPanel>
+                    <Border Width="50" Height="50" CornerRadius="25" Background="{StaticResource DangerSoftBrush}" HorizontalAlignment="Left">
+                        <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" FontSize="19" Foreground="{StaticResource DangerBrush}" />
+                    </Border>
+                    <TextBlock Text="静默卸载应用" FontSize="19" FontWeight="Bold" Foreground="{StaticResource InkBrush}" Margin="0,14,0,0" />
+                    <TextBlock Text="卸载会在后台静默执行，不会弹出卸载向导，通常无法撤销。" Style="{StaticResource SecondaryText}" Margin="0,6,0,0" />
+
+                    <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="13" Padding="13,11" Margin="0,15,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:AppIcon Width="42" Height="42" Initial="{Binding PendingUninstall.Initial}" IconPath="{Binding PendingUninstall.IconPath}" />
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding PendingUninstall.Name}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Style="{StaticResource CaptionText}" Margin="0,3,0,0">
+                                    <Run Text="当前版本 " /><Run Text="{Binding PendingUninstall.InstalledVersionDisplay, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding PendingUninstall.PublisherDisplay, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="#FFF9EC" CornerRadius="10" Padding="11,9" Margin="0,12,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE946;" Style="{StaticResource Glyph}" FontSize="12" Foreground="#B45309" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding UninstallStatusText}" Foreground="#805213" FontSize="12" TextWrapping="Wrap" MaxWidth="345" />
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding CancelUninstallCommand}" Content="取消" Padding="18,9"
+                                IsEnabled="{Binding CanCancelUninstall}" />
+                        <Button Style="{StaticResource DangerButton}" Command="{Binding ConfirmUninstallCommand}" Content="{Binding ConfirmUninstallLabel}"
+                                Padding="18,9" Margin="10,0,0,0" IsEnabled="{Binding CanConfirmUninstall}" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </Grid>

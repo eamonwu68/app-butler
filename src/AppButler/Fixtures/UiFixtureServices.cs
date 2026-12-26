@@ -393,46 +393,155 @@ internal sealed class FixtureRunner : IUpdateRunner
     public async Task<IReadOnlyList<HistoryRecord>> RunAsync(
         IReadOnlyList<UpdateRequest> requests,
         Action<UpdateProgress>? onProgress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        UpdateRunOptions? options = null)
     {
-        var records = new List<HistoryRecord>();
-        foreach (var request in requests)
+        if (requests.Count == 0)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var app = request.App;
-            var definition = FixtureScenario.Find(app.Id);
-            var started = DateTimeOffset.Now;
-            var size = definition?.SourceKind == InstallSourceKind.Official ? 68_000_000L : 78_000_000L;
-            var log = new StringBuilder();
-            log.AppendLine($"[AppButler UI Fixture] {started:O} {app.Name}: {app.InstalledVersion} → {app.LatestVersion}");
-            log.AppendLine("[Provider] " + app.SourceName);
-            log.AppendLine("[Fixture] UI 验收夹具，仅模拟下载、校验和安装步骤，不会访问网络或修改任何软件。");
+            return Array.Empty<HistoryRecord>();
+        }
 
-            void Report(string stage, string message, double? percent = null, long bytes = 0)
+        options ??= new UpdateRunOptions();
+        var pauseGate = options.PauseGate;
+        var records = new HistoryRecord?[requests.Count];
+        var nextIndex = -1;
+        var workerCount = Math.Min(options.NormalizedMaxConcurrency, requests.Count);
+
+        async Task WorkerAsync()
+        {
+            try
             {
-                onProgress?.Invoke(new UpdateProgress
+                while (!cancellationToken.IsCancellationRequested)
                 {
-                    Index = request.Index,
-                    Stage = stage,
-                    Message = message,
-                    Percent = percent,
-                    BytesReceived = bytes,
-                    TotalBytes = size,
-                });
+                    if (pauseGate is not null)
+                    {
+                        await pauseGate.WaitWhilePausedAsync(cancellationToken).ConfigureAwait(false);
+                    }
+
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        break;
+                    }
+
+                    var position = Interlocked.Increment(ref nextIndex);
+                    if (position >= requests.Count)
+                    {
+                        break;
+                    }
+
+                    var record = await RunOneSimulatedAsync(requests[position], onProgress, cancellationToken, pauseGate).ConfigureAwait(false);
+                    _history.Add(record);
+                    records[position] = record;
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Remaining queue slots are filled as cancelled below.
+            }
+        }
+
+        await Task.WhenAll(Enumerable.Range(0, workerCount).Select(_ => WorkerAsync())).ConfigureAwait(false);
+
+        for (var position = 0; position < requests.Count; position++)
+        {
+            if (records[position] is not null)
+            {
+                continue;
             }
 
+            var request = requests[position];
+            var app = request.App;
+            var now = DateTimeOffset.Now;
+            var cancelled = new HistoryRecord
+            {
+                AppId = app.Id,
+                AppName = app.Name,
+                AppIconPath = app.IconPath,
+                FromVersion = app.InstalledVersion,
+                ToVersion = app.LatestVersion,
+                SourceName = string.IsNullOrWhiteSpace(app.SourceName) ? "UI 验收夹具" : app.SourceName,
+                SourceKind = app.SourceKind,
+                StartedAt = now,
+                FinishedAt = now,
+                Outcome = UpdateOutcome.Cancelled,
+                Error = "批量更新已取消，任务尚未开始。",
+                Log = $"[AppButler UI Fixture] {now:O} {app.Name} 尚未开始即被取消；未模拟安装。",
+                Note = "UI 验收模拟取消，未安装任何真实软件。",
+            };
+            _history.Add(cancelled);
+            records[position] = cancelled;
+            onProgress?.Invoke(new UpdateProgress
+            {
+                Index = request.Index,
+                Stage = "Cancelled",
+                Message = cancelled.Error,
+            });
+        }
+
+        return records.Select(r => r!).ToList();
+    }
+
+    private async Task<HistoryRecord> RunOneSimulatedAsync(
+        UpdateRequest request,
+        Action<UpdateProgress>? onProgress,
+        CancellationToken cancellationToken,
+        UpdatePauseGate? pauseGate)
+    {
+        var app = request.App;
+        var definition = FixtureScenario.Find(app.Id);
+        var started = DateTimeOffset.Now;
+        var size = definition?.SourceKind == InstallSourceKind.Official ? 68_000_000L : 78_000_000L;
+        var log = new StringBuilder();
+        log.AppendLine($"[AppButler UI Fixture] {started:O} {app.Name}: {app.InstalledVersion} → {app.LatestVersion}");
+        log.AppendLine("[Provider] " + app.SourceName);
+        log.AppendLine("[Fixture] UI 验收夹具，仅模拟下载、校验和安装步骤，不会访问网络或修改任何软件。");
+
+        void Report(string stage, string message, double? percent = null, long bytes = 0)
+        {
+            onProgress?.Invoke(new UpdateProgress
+            {
+                Index = request.Index,
+                Stage = stage,
+                Message = message,
+                Percent = percent,
+                BytesReceived = bytes,
+                TotalBytes = size,
+            });
+        }
+
+        async Task WaitIfPausedAsync()
+        {
+            if (pauseGate is null)
+            {
+                return;
+            }
+
+            if (pauseGate.IsPaused)
+            {
+                Report("Paused", "已暂停，等待继续…");
+            }
+
+            await pauseGate.WaitWhilePausedAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        try
+        {
+            await WaitIfPausedAsync().ConfigureAwait(false);
             Report("Preparing", "正在准备更新方案…");
             await Task.Delay(380, cancellationToken).ConfigureAwait(false);
 
+            await WaitIfPausedAsync().ConfigureAwait(false);
             Report("Downloading", $"正在下载安装包  0 B / {FormatSize(size)}", 0, 0);
             for (var step = 1; step <= 12; step++)
             {
+                await WaitIfPausedAsync().ConfigureAwait(false);
                 await Task.Delay(150, cancellationToken).ConfigureAwait(false);
                 var percent = step * 100.0 / 12.0;
                 var bytes = (long)(size * percent / 100.0);
                 Report("Downloading", $"正在下载安装包  {FormatSize(bytes)} / {FormatSize(size)}", percent, bytes);
             }
 
+            await WaitIfPausedAsync().ConfigureAwait(false);
             Report("Installing", "校验通过，正在静默安装…", 100, size);
             await Task.Delay(950, cancellationToken).ConfigureAwait(false);
 
@@ -471,13 +580,31 @@ internal sealed class FixtureRunner : IUpdateRunner
                 Sha256 = app.SourceKind == InstallSourceKind.Official ? new string('a', 64) : string.Empty,
                 DownloadedBytes = success ? size : 0,
             };
-            _history.Add(record);
-            records.Add(record);
             Report(success ? "Completed" : "Failed", success ? "更新完成" : error);
-            await Task.Delay(220, cancellationToken).ConfigureAwait(false);
+            return record;
         }
-
-        return records;
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            const string cancelledError = "批量更新已取消，任务尚未完成。";
+            log.AppendLine("[Cancelled] " + cancelledError);
+            Report("Cancelled", cancelledError);
+            return new HistoryRecord
+            {
+                AppId = app.Id,
+                AppName = app.Name,
+                AppIconPath = app.IconPath,
+                FromVersion = app.InstalledVersion,
+                ToVersion = app.LatestVersion,
+                SourceName = app.SourceName,
+                SourceKind = app.SourceKind,
+                StartedAt = started,
+                FinishedAt = DateTimeOffset.Now,
+                Outcome = UpdateOutcome.Cancelled,
+                Error = cancelledError,
+                Note = "UI 验收模拟取消，未安装任何真实软件。",
+                Log = log.ToString(),
+            };
+        }
     }
 
     private static string FormatSize(long bytes) => (bytes / (1024.0 * 1024)).ToString("F1", CultureInfo.InvariantCulture) + " MB";

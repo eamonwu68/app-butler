@@ -32,5 +32,22 @@
                          "sha256":  "9597168255c2943085fb493455204c5f1a51d35f174c0c8d6d8af0730299ba35"
                      },
         "notes":  "RELEASE_NOTES.md"
+    },
+    {
+        "version":  "1.2.0",
+        "build":  3,
+        "channel":  "stable",
+        "releaseDate":  "2026-12-26",
+        "installer":  {
+                          "file":  "AppButler-Setup-1.2.0.exe",
+                          "bytes":  61879761,
+                          "sha256":  "d8de57a8a5788dca336da7d8baa077622929fe023ec677ae08faba2aae4d4ca1"
+                      },
+        "portable":  {
+                         "file":  "AppButler-1.2.0-portable.exe",
+                         "bytes":  66690887,
+                         "sha256":  "8ab4b353dc285d3958896167d22b75a983e7fd479762800067463851c09f0fe0"
+                     },
+        "notes":  "RELEASE_NOTES.md"
     }
 ]

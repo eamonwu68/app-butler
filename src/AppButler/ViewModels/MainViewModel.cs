@@ -46,6 +46,12 @@ public sealed class MainViewModel : ObservableObject
     private bool _initialized;
     private bool _isChecking;
     private bool _isApplying;
+    private CancellationTokenSource? _batchCts;
+    private UpdatePauseGate? _batchPauseGate;
+    private int _activeBatchConcurrency = UpdateRunOptions.DefaultMaxConcurrency;
+    private bool _isBatchPaused;
+    private bool _isBatchCancelling;
+    private bool _isBatchExitRequested;
     private bool _isUninstalling;
     private AppItemViewModel? _pendingUninstall;
     private string _uninstallStatusText = string.Empty;
@@ -131,6 +137,9 @@ public sealed class MainViewModel : ObservableObject
     }
 
     // ── Collections ─────────────────────────────────────────────────────────────
+    /// <summary>Raised on the UI thread once a requested exit has finished cancelling the batch.</summary>
+    public event Action? ExitReady;
+
     public ObservableCollection<AppItemViewModel> Apps { get; } = new();
     public ObservableCollection<UpdateItemViewModel> UpdateItems { get; } = new();
     public ObservableCollection<UpdateItemViewModel> DashboardUpdates { get; } = new();
@@ -155,6 +164,7 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand RequestUninstallCommand { get; private set; } = null!;
     public AsyncRelayCommand ConfirmUninstallCommand { get; private set; } = null!;
     public RelayCommand CancelUninstallCommand { get; private set; } = null!;
+    public RelayCommand TogglePauseBatchCommand { get; private set; } = null!;
     public RelayCommand ToggleExclusionCommand { get; private set; } = null!;
     public RelayCommand ExcludeUpdateCommand { get; private set; } = null!;
     public RelayCommand RestoreUpdateCommand { get; private set; } = null!;
@@ -181,6 +191,7 @@ public sealed class MainViewModel : ObservableObject
         RequestUninstallCommand = new RelayCommand(RequestUninstall, parameter => IsIdle && (parameter is AppItemViewModel || SelectedApp is not null));
         ConfirmUninstallCommand = new AsyncRelayCommand(ConfirmUninstallAsync, () => IsIdle && PendingUninstall is not null, OnCommandError);
         CancelUninstallCommand = new RelayCommand(CancelUninstall, () => !IsUninstalling);
+        TogglePauseBatchCommand = new RelayCommand(TogglePauseBatch, () => IsApplying && !IsBatchCancelling);
         ToggleExclusionCommand = new RelayCommand(ToggleExclusion, parameter => IsIdle && parameter is AppItemViewModel);
         ExcludeUpdateCommand = new RelayCommand(ExcludeUpdate, parameter => IsIdle && parameter is UpdateItemViewModel);
         RestoreUpdateCommand = new RelayCommand(RestoreUpdate, parameter => IsIdle && parameter is AppItemViewModel);
@@ -208,7 +219,7 @@ public sealed class MainViewModel : ObservableObject
         if (SetProperty(ref _currentNav, key, nameof(CurrentNav)))
         {
             OnPropertiesChanged(nameof(IsDashboardPage), nameof(IsAppsPage), nameof(IsUpdatesPage),
-                nameof(IsHistoryPage), nameof(IsSettingsPage));
+                nameof(IsHistoryPage), nameof(IsSettingsPage), nameof(IsGlobalBatchBannerVisible));
         }
     }
 
@@ -227,12 +238,6 @@ public sealed class MainViewModel : ObservableObject
             "Apps" or "Updates" or "History" or "Settings" or "Dashboard" => key,
             _ => "Dashboard",
         };
-        if (IsApplying && key != CurrentNav)
-        {
-            ShowToast("更新正在进行中，完成的进度会保留在当前页面。", ToastKind.Info);
-            OnPropertyChanged(nameof(CurrentNav));
-            return;
-        }
         if (IsUninstalling && key != CurrentNav)
         {
             ShowToast("正在静默卸载应用，请稍候…", ToastKind.Info);
@@ -275,7 +280,9 @@ public sealed class MainViewModel : ObservableObject
         {
             if (SetProperty(ref _isApplying, value))
             {
-                OnPropertiesChanged(nameof(IsIdle), nameof(UpdateButtonLabel), nameof(CheckButtonLabel), nameof(IsApplyOverlayVisible));
+                OnPropertiesChanged(nameof(IsIdle), nameof(UpdateButtonLabel), nameof(CheckButtonLabel), nameof(IsApplyOverlayVisible),
+                    nameof(IsGlobalBatchBannerVisible), nameof(IsBatchPauseHintVisible), nameof(PauseButtonLabel),
+                    nameof(PauseButtonGlyph), nameof(CanToggleBatchPause));
                 NotifyCommandStates();
             }
         }
@@ -283,6 +290,40 @@ public sealed class MainViewModel : ObservableObject
 
     public bool IsIdle => !IsChecking && !IsApplying && !IsUninstalling;
     public bool IsApplyOverlayVisible => IsApplying;
+    public bool IsGlobalBatchBannerVisible => IsApplying && !IsUpdatesPage;
+    public bool CanToggleBatchPause => IsApplying && !IsBatchCancelling;
+    public bool IsBatchPaused
+    {
+        get => _isBatchPaused;
+        private set
+        {
+            if (SetProperty(ref _isBatchPaused, value))
+            {
+                OnPropertiesChanged(nameof(PauseButtonLabel), nameof(PauseButtonGlyph), nameof(IsBatchPauseHintVisible));
+                NotifyCommandStates();
+            }
+        }
+    }
+
+    public bool IsBatchCancelling
+    {
+        get => _isBatchCancelling;
+        private set
+        {
+            if (SetProperty(ref _isBatchCancelling, value))
+            {
+                OnPropertiesChanged(nameof(CanToggleBatchPause), nameof(PauseButtonLabel), nameof(IsBatchPauseHintVisible));
+                NotifyCommandStates();
+            }
+        }
+    }
+
+    public string PauseButtonLabel => IsBatchCancelling ? "正在停止…" : IsBatchPaused ? "继续更新" : "暂停";
+    public string PauseButtonGlyph => IsBatchPaused ? "\uE768" : "\uE769";
+    public bool IsBatchPauseHintVisible => IsApplying && IsBatchPaused && !IsBatchCancelling;
+    public string BatchPauseHint => "已暂停：下载会停在当前进度；已经开始运行的安装程序会先完成，之后不再启动新任务。";
+    public int ActiveBatchConcurrency => _activeBatchConcurrency;
+
     public bool IsUninstalling
     {
         get => _isUninstalling;
@@ -553,6 +594,26 @@ public sealed class MainViewModel : ObservableObject
     public string AutoCheckSummary => _settings.AutoCheckOnLaunch
         ? "应用启动后会立刻扫描本机应用并检查一次更新。"
         : "应用启动后只扫描本机应用，联网检查由你手动触发。";
+
+    public int MaxParallelUpdates
+    {
+        get => _settings.MaxParallelUpdates;
+        set
+        {
+            var clamped = Math.Clamp(value, UpdateRunOptions.MinMaxConcurrency, UpdateRunOptions.MaxMaxConcurrency);
+            if (_settings.MaxParallelUpdates == clamped)
+            {
+                return;
+            }
+
+            _settings.MaxParallelUpdates = clamped;
+            SaveSettings();
+            OnPropertiesChanged(nameof(MaxParallelUpdates), nameof(ParallelismSummary), nameof(ParallelismInlineText));
+        }
+    }
+
+    public string ParallelismSummary => $"当前同时进行 {MaxParallelUpdates} 个任务";
+    public string ParallelismInlineText => $"并发 {MaxParallelUpdates}";
 
     public int CheckIntervalHours
     {
@@ -1351,6 +1412,57 @@ public sealed class MainViewModel : ObservableObject
 
     private bool CanUpdateSelected() => IsIdle && SelectedUpdateCount > 0;
 
+    private void TogglePauseBatch()
+    {
+        if (!IsApplying || IsBatchCancelling || _batchPauseGate is null)
+        {
+            return;
+        }
+
+        if (_batchPauseGate.IsPaused)
+        {
+            _batchPauseGate.Resume();
+            IsBatchPaused = false;
+            BatchStatusText = "已继续更新，正在恢复下载与安装队列…";
+            ShowToast("已继续下载与安装。", ToastKind.Info);
+        }
+        else
+        {
+            _batchPauseGate.Pause();
+            IsBatchPaused = true;
+            BatchStatusText = "已暂停 · 下载停在当前进度，已启动的安装程序会先完成";
+            ShowToast("已暂停批量更新。下载已暂停；已启动的安装程序会先完成，然后等待继续。", ToastKind.Info);
+        }
+    }
+
+    /// <summary>
+    /// Called when the user closes the window or chooses Exit from the tray while a batch is active.
+    /// Cancelling the run makes the runner kill its current child processes, record cancelled history,
+    /// and raise <see cref="ExitReady"/> so the window can then close normally.
+    /// </summary>
+    public void CancelBatchForExit()
+    {
+        if (!IsApplying || _batchCts is null || IsBatchCancelling)
+        {
+            return;
+        }
+
+        _isBatchExitRequested = true;
+        IsBatchCancelling = true;
+        BatchStatusText = "正在停止下载与安装，马上退出…";
+        try
+        {
+            _batchCts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The batch finished between the click and this call.
+        }
+
+        _batchPauseGate?.Resume();
+        IsBatchPaused = false;
+    }
+
     // ── Update execution ────────────────────────────────────────────────────────
     private async Task UpdateSelectedAsync()
     {
@@ -1381,14 +1493,28 @@ public sealed class MainViewModel : ObservableObject
         IsApplying = true;
         LastBatchSummary = string.Empty;
         SelectedApp = null;
+        _isBatchExitRequested = false;
+        var batchCts = new CancellationTokenSource();
+        var pauseGate = new UpdatePauseGate();
+        _batchCts = batchCts;
+        _batchPauseGate = pauseGate;
+        IsBatchCancelling = false;
+        IsBatchPaused = false;
+        var options = new UpdateRunOptions
+        {
+            MaxConcurrency = Math.Clamp(_settings.MaxParallelUpdates, UpdateRunOptions.MinMaxConcurrency, UpdateRunOptions.MaxMaxConcurrency),
+            PauseGate = pauseGate,
+        };
+        _activeBatchConcurrency = options.NormalizedMaxConcurrency;
+        OnPropertyChanged(nameof(ActiveBatchConcurrency));
         foreach (var item in selected)
         {
             item.BeginBatch();
         }
 
-        BatchProgressValue = 2;
-        BatchProgressText = $"已处理 0 / {selected.Count}";
-        BatchStatusText = "正在准备更新方案…";
+        BatchProgressValue = 0;
+        BatchProgressText = $"并发 {_activeBatchConcurrency} · 已处理 0 / {selected.Count}";
+        BatchStatusText = $"正在准备更新方案…最多 {_activeBatchConcurrency} 个任务同时进行";
         var requests = selected.Select((item, index) => new UpdateRequest(index, item.Model)).ToList();
         var records = new List<HistoryRecord>();
 
@@ -1402,22 +1528,26 @@ public sealed class MainViewModel : ObservableObject
             var item = selected[update.Index];
             item.ApplyProgress(update);
             var finished = selected.Count(i => i.IsFinished);
-            var currentWeight = item.State switch
+            var active = selected.Count(i => i.IsBusy);
+            BatchProgressValue = Math.Clamp(selected.Average(i => i.IsFinished ? 100 : i.ProgressValue), 0, 100);
+            BatchProgressText = $"并发 {_activeBatchConcurrency} · 已处理 {finished} / {selected.Count}";
+            if (IsBatchCancelling)
             {
-                UpdateItemState.Preparing => 8,
-                UpdateItemState.Downloading => Math.Clamp((update.Percent ?? 30) * 0.62, 8, 62),
-                UpdateItemState.Installing => 82,
-                _ when item.IsFinished => 100,
-                _ => 0,
-            };
-            BatchProgressValue = Math.Clamp((finished * 100 + (item.IsFinished ? 0 : currentWeight)) / selected.Count, 0, 100);
-            BatchStatusText = $"{item.Name} · {item.ProgressText}";
-            BatchProgressText = $"已处理 {finished} / {selected.Count}";
+                BatchStatusText = "正在停止下载与安装，马上退出…";
+            }
+            else if (IsBatchPaused || update.Stage == "Paused")
+            {
+                BatchStatusText = "已暂停 · 下载停在当前进度，已启动的安装程序会先完成";
+            }
+            else
+            {
+                BatchStatusText = $"并发 {_activeBatchConcurrency} · {active} 个进行中 · {item.Name} · {item.ProgressText}";
+            }
         }));
 
         try
         {
-            var results = await _updateRunner.RunAsync(requests, update => progress.Report(update));
+            var results = await _updateRunner.RunAsync(requests, update => progress.Report(update), batchCts.Token, options);
             records.AddRange(results);
             for (var i = 0; i < records.Count && i < selected.Count; i++)
             {
@@ -1426,7 +1556,7 @@ public sealed class MainViewModel : ObservableObject
 
             RefreshHistoryInternal();
             BatchProgressValue = 100;
-            BatchProgressText = $"已处理 {selected.Count} / {selected.Count}";
+            BatchProgressText = $"并发 {_activeBatchConcurrency} · 已处理 {selected.Count} / {selected.Count}";
             var success = records.Count(r => r.Outcome is UpdateOutcome.Success or UpdateOutcome.Warning);
             var failed = records.Count(r => r.Outcome == UpdateOutcome.Failed);
             var cancelled = records.Count(r => r.Outcome == UpdateOutcome.Cancelled);
@@ -1443,8 +1573,30 @@ public sealed class MainViewModel : ObservableObject
 
             var summary = string.Join("，", parts);
             LastBatchSummary = $"上次批量更新：{summary}。详情见更新记录。";
-            ShowToast($"批量更新结束：{summary}。",
-                failed > 0 || cancelled > 0 ? (success > 0 ? ToastKind.Warning : ToastKind.Error) : ToastKind.Success);
+            if (!_isBatchExitRequested)
+            {
+                ShowToast($"批量更新结束：{summary}。",
+                    failed > 0 || cancelled > 0 ? (success > 0 ? ToastKind.Warning : ToastKind.Error) : ToastKind.Success);
+            }
+        }
+        catch (OperationCanceledException) when (batchCts.IsCancellationRequested)
+        {
+            for (var i = 0; i < selected.Count; i++)
+            {
+                if (!selected[i].IsFinished)
+                {
+                    selected[i].ApplyResult(new HistoryRecord
+                    {
+                        Outcome = UpdateOutcome.Cancelled,
+                        Error = "批量更新已取消。",
+                    });
+                }
+            }
+
+            RefreshHistoryInternal();
+            BatchProgressValue = 100;
+            BatchProgressText = $"并发 {_activeBatchConcurrency} · 已处理 {selected.Count} / {selected.Count}";
+            LastBatchSummary = "上次批量更新已取消，未完成的任务已停止。详情见更新记录。";
         }
         catch (Exception ex)
         {
@@ -1454,7 +1606,21 @@ public sealed class MainViewModel : ObservableObject
         }
         finally
         {
+            IsBatchCancelling = false;
+            IsBatchPaused = false;
             IsApplying = false;
+            _batchPauseGate = null;
+            _batchCts = null;
+            batchCts.Dispose();
+            NotifyCommandStates();
+        }
+
+        var exitRequested = _isBatchExitRequested;
+        _isBatchExitRequested = false;
+        if (exitRequested)
+        {
+            ExitReady?.Invoke();
+            return;
         }
 
         if (records.Count > 0)
@@ -1791,6 +1957,7 @@ public sealed class MainViewModel : ObservableObject
         RequestUninstallCommand?.RaiseCanExecuteChanged();
         ConfirmUninstallCommand?.RaiseCanExecuteChanged();
         CancelUninstallCommand?.RaiseCanExecuteChanged();
+        TogglePauseBatchCommand?.RaiseCanExecuteChanged();
         ToggleExclusionCommand?.RaiseCanExecuteChanged();
         ExcludeUpdateCommand?.RaiseCanExecuteChanged();
         RestoreUpdateCommand?.RaiseCanExecuteChanged();

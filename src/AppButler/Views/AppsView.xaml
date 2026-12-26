@@ -333,49 +333,5 @@
             </Border>
         </Grid>
 
-        <!-- Silent uninstall confirmation / progress overlay -->
-        <Grid Grid.RowSpan="2" Panel.ZIndex="40" Visibility="{Binding IsUninstallOverlayVisible, Converter={StaticResource BoolToVisibilityConverter}}">
-            <Border Background="#66101E18" />
-            <Border Width="446" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource SurfaceBrush}"
-                    CornerRadius="18" BorderBrush="{StaticResource BorderStrongBrush}" BorderThickness="1" Padding="26,22">
-                <StackPanel>
-                    <Border Width="50" Height="50" CornerRadius="25" Background="{StaticResource DangerSoftBrush}" HorizontalAlignment="Left">
-                        <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" FontSize="19" Foreground="{StaticResource DangerBrush}" />
-                    </Border>
-                    <TextBlock Text="静默卸载应用" FontSize="19" FontWeight="Bold" Foreground="{StaticResource InkBrush}" Margin="0,14,0,0" />
-                    <TextBlock Text="卸载会在后台静默执行，不会弹出卸载向导，通常无法撤销。" Style="{StaticResource SecondaryText}" Margin="0,6,0,0" />
-
-                    <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="13" Padding="13,11" Margin="0,15,0,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <controls:AppIcon Width="42" Height="42" Initial="{Binding PendingUninstall.Initial}" IconPath="{Binding PendingUninstall.IconPath}" />
-                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding PendingUninstall.Name}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Style="{StaticResource CaptionText}" Margin="0,3,0,0">
-                                    <Run Text="当前版本 " /><Run Text="{Binding PendingUninstall.InstalledVersionDisplay, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding PendingUninstall.PublisherDisplay, Mode=OneWay}" />
-                                </TextBlock>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <Border Background="#FFF9EC" CornerRadius="10" Padding="11,9" Margin="0,12,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE946;" Style="{StaticResource Glyph}" FontSize="12" Foreground="#B45309" Margin="0,0,8,0" />
-                            <TextBlock Text="{Binding UninstallStatusText}" Foreground="#805213" FontSize="12" TextWrapping="Wrap" MaxWidth="345" />
-                        </StackPanel>
-                    </Border>
-
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding CancelUninstallCommand}" Content="取消" Padding="18,9"
-                                IsEnabled="{Binding CanCancelUninstall}" />
-                        <Button Style="{StaticResource DangerButton}" Command="{Binding ConfirmUninstallCommand}" Content="{Binding ConfirmUninstallLabel}"
-                                Padding="18,9" Margin="10,0,0,0" IsEnabled="{Binding CanConfirmUninstall}" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-        </Grid>
     </Grid>
 </UserControl>

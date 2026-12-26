@@ -7,6 +7,8 @@ public sealed class AppSettings
     public int CheckIntervalHours { get; set; } = 6;
     public bool MinimizeToTray { get; set; }
     public bool StartWithWindows { get; set; }
+    /// <summary>Maximum number of updates downloaded/installed in parallel. Allowed range: 2–10.</summary>
+    public int MaxParallelUpdates { get; set; } = 5;
     /// <summary>Stable keys of applications whose updates the user chose to ignore.</summary>
     public List<string> ExcludedApps { get; set; } = new();
 
@@ -22,6 +24,7 @@ public sealed class AppSettings
         CheckIntervalHours = CheckIntervalHours,
         MinimizeToTray = MinimizeToTray,
         StartWithWindows = StartWithWindows,
+        MaxParallelUpdates = MaxParallelUpdates,
         ExcludedApps = new List<string>(ExcludedApps),
         WebSniffAiEnabled = WebSniffAiEnabled,
         DeepSeekApiBaseUrl = DeepSeekApiBaseUrl,

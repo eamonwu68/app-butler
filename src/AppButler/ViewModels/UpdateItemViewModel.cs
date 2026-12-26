@@ -21,6 +21,7 @@ public sealed class UpdateItemViewModel : ObservableObject
     private string _errorText = string.Empty;
     private double _progressValue;
     private string _stageCaption = string.Empty;
+    private bool _isPaused;
 
     public UpdateItemViewModel(AppItemViewModel app)
     {
@@ -67,12 +68,14 @@ public sealed class UpdateItemViewModel : ObservableObject
         {
             if (SetProperty(ref _state, value))
             {
+                SetPaused(false);
                 OnPropertiesChanged(nameof(IsBusy), nameof(IsFinished), nameof(ShowProgress), nameof(ShowError),
                     nameof(ResultLabel), nameof(ProgressColor), nameof(SelectionEnabled));
             }
         }
     }
 
+    public bool IsPaused => _isPaused;
     public bool IsBusy => State is UpdateItemState.Preparing or UpdateItemState.Downloading or UpdateItemState.Installing;
     public bool IsFinished => State is UpdateItemState.Success or UpdateItemState.Failed or UpdateItemState.Cancelled;
     public bool ShowProgress => State != UpdateItemState.Pending;
@@ -127,6 +130,7 @@ public sealed class UpdateItemViewModel : ObservableObject
 
     public string ProgressColor => State switch
     {
+        _ when IsPaused => "#D9A13D",
         UpdateItemState.Failed => "#D14343",
         UpdateItemState.Cancelled => "#93A29B",
         UpdateItemState.Success => "#17B978",
@@ -135,6 +139,7 @@ public sealed class UpdateItemViewModel : ObservableObject
 
     public string ResultLabel => State switch
     {
+        _ when IsPaused => "已暂停",
         UpdateItemState.Success => "更新成功",
         UpdateItemState.Failed => "更新失败",
         UpdateItemState.Cancelled => "已取消",
@@ -146,6 +151,7 @@ public sealed class UpdateItemViewModel : ObservableObject
 
     public void BeginBatch()
     {
+        SetPaused(false);
         ErrorText = string.Empty;
         ProgressValue = 0;
         ProgressText = "排队等待更新…";
@@ -160,6 +166,17 @@ public sealed class UpdateItemViewModel : ObservableObject
             return;
         }
 
+        if (progress.Stage == "Paused")
+        {
+            SetPaused(true);
+            StageCaption = "已暂停";
+            ProgressText = string.IsNullOrWhiteSpace(progress.Message) ? "已暂停，等待继续…" : progress.Message;
+            ErrorText = string.Empty;
+            OnPropertyChanged(nameof(StageCaption));
+            return;
+        }
+
+        SetPaused(false);
         switch (progress.Stage)
         {
             case "Preparing":
@@ -209,6 +226,7 @@ public sealed class UpdateItemViewModel : ObservableObject
 
     public void ApplyResult(HistoryRecord record)
     {
+        SetPaused(false);
         switch (record.Outcome)
         {
             case UpdateOutcome.Success:
@@ -238,5 +256,16 @@ public sealed class UpdateItemViewModel : ObservableObject
                 ErrorText = record.Error;
                 break;
         }
+    }
+
+    private void SetPaused(bool value)
+    {
+        if (_isPaused == value)
+        {
+            return;
+        }
+
+        _isPaused = value;
+        OnPropertiesChanged(nameof(IsPaused), nameof(ResultLabel), nameof(ProgressColor));
     }
 }

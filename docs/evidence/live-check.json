@@ -1,7 +1,7 @@
 {
   "suite": "AppButler.Tests",
-  "version": "1.1.0",
-  "executedAt": "2026-12-26T14:08:11.306339+08:00",
+  "version": "1.2.0",
+  "executedAt": "2026-12-26T14:37:03.2353704+08:00",
   "total": 1,
   "passed": 1,
   "failed": 0,
@@ -9,7 +9,7 @@
     {
       "Name": "Live：扫描本机应用，经 Winget 官方清单与官网直连源检查更新",
       "Passed": true,
-      "DurationMs": 3189.4636,
+      "DurationMs": 5902.6141,
       "Error": ""
     }
   ]

@@ -1,14 +1,14 @@
 # 应用管家 AppButler
 
 > 发现更新，把选择权留给你。  
-> Windows 本地桌面应用更新管理器 · **v1.1.0（build 2）**
+> Windows 本地桌面应用更新管理器 · **v1.2.0（build 3）**
 
-[![下载 v1.1.0 安装包](https://img.shields.io/badge/下载-AppButler--Setup--1.1.0.exe-17B978?style=for-the-badge)](release/AppButler-Setup-1.1.0.exe)
+[![下载 v1.2.0 安装包](https://img.shields.io/badge/下载-AppButler--Setup--1.2.0.exe-17B978?style=for-the-badge)](release/AppButler-Setup-1.2.0.exe)
 [![Windows](https://img.shields.io/badge/Windows-10%201809%2B%20x64-14231E?style=for-the-badge)](#直接使用)
 
-应用管家会自动发现电脑上已安装的 Win32 桌面应用，通过官网直连源、Winget 官方清单和用户绑定的官网页面核对版本，把可用更新按**版本差距**列出来；你只需要勾选想升级的应用，下载、SHA-256 校验、静默安装和更新记录全部自动完成。它也可以一键静默卸载任意已安装应用。
+应用管家会自动发现电脑上已安装的 Win32 桌面应用，通过官网直连源、Winget 官方清单和用户绑定的官网页面核对版本，把可用更新按**版本差距**列出来；你只需要勾选想升级的应用，下载、SHA-256 校验、静默安装和更新记录全部自动完成。它也可以一键静默卸载任意已安装应用。v1.2 起批量更新默认**同时处理 5 个应用（可选 2–10）**，支持**暂停/继续**，更新期间可以**自由切换选项卡**并**正常关闭退出**。
 
-![应用管家 v1.1.0 概览](docs/screenshots/01-dashboard.png)
+![应用管家 v1.2.0 概览](docs/screenshots/01-dashboard.png)
 
 > 界面截图来自隔离的 UI 验收夹具（`UI_FIXTURE`，模拟更新/卸载数据，不修改真实软件）。启动前权限引导页为普通权限构建的真实截图。真实扫描与官网/Winget 检查结果见[验收记录](#验收记录)。
 
@@ -16,24 +16,33 @@
 
 | 项目 | 内容 |
 |---|---|
-| 安装包（推荐分享给朋友） | [release/AppButler-Setup-1.1.0.exe](release/AppButler-Setup-1.1.0.exe) · 59.0 MB |
-| 安装包 SHA-256 | `97b40936e4578f5edd6f19bc3d9345a72ecb5b63e053a08af9f8cbea5d403e2f` |
-| 免安装便携版 | [release/AppButler-1.1.0-portable.exe](release/AppButler-1.1.0-portable.exe) · 63.6 MB |
-| 便携版 SHA-256 | `9597168255c2943085fb493455204c5f1a51d35f174c0c8d6d8af0730299ba35` |
+| 安装包（推荐分享给朋友） | [release/AppButler-Setup-1.2.0.exe](release/AppButler-Setup-1.2.0.exe) · 59.0 MB |
+| 安装包 SHA-256 | `d8de57a8a5788dca336da7d8baa077622929fe023ec677ae08faba2aae4d4ca1` |
+| 免安装便携版 | [release/AppButler-1.2.0-portable.exe](release/AppButler-1.2.0-portable.exe) · 63.6 MB |
+| 便携版 SHA-256 | `8ab4b353dc285d3958896167d22b75a983e7fd479762800067463851c09f0fe0` |
 | 系统要求 | Windows 10 1809 及以上、x64；自包含单文件，无需安装 .NET |
 | 发布清单 | [release/latest.json](release/latest.json)、[release/release-history.json](release/release-history.json) |
-| 上一版本（保留） | [release/AppButler-Setup-1.0.0.exe](release/AppButler-Setup-1.0.0.exe)，历史记录见发布清单 |
+| 上一版本（保留） | [release/AppButler-Setup-1.1.0.exe](release/AppButler-Setup-1.1.0.exe)，历史记录见发布清单 |
 
 **给朋友的话**
 
-1. 把 [AppButler-Setup-1.1.0.exe](release/AppButler-Setup-1.1.0.exe) 和上面的 SHA-256 一起发过去。对方可以这样核对：
+1. 把 [AppButler-Setup-1.2.0.exe](release/AppButler-Setup-1.2.0.exe) 和上面的 SHA-256 一起发过去。对方可以这样核对：
    ```powershell
-   Get-FileHash .\AppButler-Setup-1.1.0.exe -Algorithm SHA256
+   Get-FileHash .\AppButler-Setup-1.2.0.exe -Algorithm SHA256
    ```
 2. 双击安装包，按中文向导安装；安装程序请求管理员权限，默认安装到 Program Files，也可以选择仅当前用户安装。安装包与程序**没有商业代码签名**，首次运行可能遇到 SmartScreen 的“Windows 已保护你的电脑”，核对哈希后选择“更多信息 → 仍要运行”。
 3. **启动前权限引导**：程序先以普通权限打开一个说明页，列明为什么需要管理员权限；点击“以管理员身份启动”并在 Windows UAC 中选择“是”后，应用会以管理员身份重新打开并进入主界面。之后升级、卸载都不再重复弹 UAC；UAC 只在启动时请求一次。详细步骤见 [docs/使用说明.txt](docs/使用说明.txt)，该文件也随安装包安装。
 
-## v1.1.0 新增
+## v1.2.0 新增
+
+- **可更新列表也能静默卸载**：可更新列表每一行新增红色“卸载”按钮，与“我的应用”、详情抽屉共用同一个确认层与执行流程（确认 → 进度 → 完成并移出列表 → 写入历史）。确认/进度层已移到主窗口全局，从任何选项卡发起都能显示。
+- **并发下载与安装（默认 5，可选 2–10）**：批量更新默认同时运行 5 个应用任务；可在“设置 → 下载与安装并发”选择 2–10 个。下载与安装共用并发槽位，设置保存到 `settings.json` 的 `MaxParallelUpdates`，下一次批量更新生效。
+- **暂停 / 继续**：可更新页顶部和其余选项卡的全局进度条都提供“暂停 / 继续更新”。暂停后不再启动新任务，直连下载停在当前进度且字节不再增长；继续后从当前进度恢复并继续队列。已经开始运行的安装程序/Winget 进程会先完成当前安装（无法安全冻结）。
+- **更新期间自由切换选项卡**：批量更新时不再锁住左侧导航；概览、我的应用、更新记录、设置都可正常访问。非可更新页顶部会显示常驻全局进度条（状态、总体进度、暂停/继续、“查看进度”）。
+- **修复更新期间无法关闭退出**：点击窗口关闭按钮（未开启最小化到托盘时）或托盘菜单“退出应用管家”会先协作式取消当前批次——停止下载并清理 `.part`、终止已启动的安装器/Winget 进程树、把完成的任务记为成功、被中断和未开始的任务记为“已取消”——随后自动关闭窗口。开启“关闭窗口时最小化到托盘”时，关闭按钮仍按设置隐藏到托盘，可从托盘退出。
+- 自动化测试增至 **42 项**，新增暂停闸门、并发限制、设置持久化、真实慢下载暂停、运行中/暂停中取消等覆盖。详见 [CHANGELOG.md](CHANGELOG.md)。
+
+## v1.1.0 功能（继续保留）
 
 - **可更新列表按版本差距优先排序**：主版本差距 > 次版本差距 > 修订号差距 > 构建号差距，差距相同再按名称排序；每行显示“跨 N 个主版本 / 领先 N 个次版本 / 领先 N 个修订版本”等标签，概览中的待处理更新同步排序。
 - **所有应用一键静默卸载**：每行右侧垃圾桶按钮与详情抽屉的“静默卸载”都会先弹出确认层；确认后优先 `winget uninstall --silent`，失败或没有 Winget 映射时回退到应用自带的静默卸载程序（QuietUninstallString、MSI `/X … /qn /norestart`、Inno `/VERYSILENT …`、NSIS `/S` 等），全程不显示卸载向导。卸载结果写入历史记录。
@@ -47,19 +56,25 @@
 
 ## 界面预览
 
-| 可更新（按版本差距排序，可单独排除） | 自定义官网源 / Bing 找官网 / 网页嗅探 |
+| 可更新：并行更新、行内卸载、排除与并发设置 | 暂停下载与安装（当前安装会先完成） |
 |---|---|
-| ![可更新](docs/screenshots/04-updates-selected.png) | ![官网源](docs/screenshots/11-web-source.png) |
+| ![可更新](docs/screenshots/04-updates-selected.png) | ![批量暂停](docs/screenshots/17-batch-paused.png) |
 
-| 静默卸载确认 | 静默卸载进行中 |
+| 其他选项卡仍可见全局进度与控制 | 设置并发为 2 后同时仅 2 项进行 |
 |---|---|
-| ![卸载确认](docs/screenshots/12-uninstall-confirm.png) | ![卸载进度](docs/screenshots/13-uninstall-progress.png) |
+| ![跨标签全局进度](docs/screenshots/18-batch-progress-other-tab.png) | ![并发 2](docs/screenshots/19-concurrency-2.png) |
 
-| 更新与卸载历史 | 启动前权限引导 |
+| 在可更新页直接发起静默卸载 | 设置「下载与安装并发」（2–10，默认 5） |
 |---|---|
-| ![操作历史](docs/screenshots/07-history.png) | ![权限引导](docs/screenshots/00-permission-preflight.png) |
+| ![卸载确认](docs/screenshots/12-uninstall-confirm.png) | ![并发设置](docs/screenshots/09a-settings-top.png) |
 
-更多截图：[我的应用（每行卸载按钮）](docs/screenshots/02-apps.png) · [应用详情与官网源输入](docs/screenshots/03-app-detail.png) · [更新进度](docs/screenshots/05-updates-progress.png) · [批量结果](docs/screenshots/06-updates-result.png) · [失败记录详情](docs/screenshots/08-history-failure-detail.png) · [设置（DeepSeek 与已忽略更新）](docs/screenshots/09-settings.png) · [设置顶部](docs/screenshots/09a-settings-top.png) · [更新后概览](docs/screenshots/10-dashboard-after.png) · [卸载记录详情](docs/screenshots/15-history-uninstall-detail.png) · [排除后的更新列表](docs/screenshots/16-updates-excluded.png)
+| 自定义官网源 / 网页嗅探（v1.1 延续） | 更新与卸载历史（v1.1 夹具） |
+|---|---|
+| ![官网源](docs/screenshots/11-web-source.png) | ![操作历史](docs/screenshots/07-history.png) |
+
+更多截图：[我的应用](docs/screenshots/02-apps.png) · [应用详情与官网源输入](docs/screenshots/03-app-detail.png) · [默认 5 并发进度](docs/screenshots/05-updates-progress.png) · [批量结果](docs/screenshots/06-updates-result.png) · [失败记录详情](docs/screenshots/08-history-failure-detail.png) · [设置（DeepSeek 与已忽略更新）](docs/screenshots/09-settings.png) · [卸载进度](docs/screenshots/13-uninstall-progress.png) · [卸载结果](docs/screenshots/13b-uninstall-result.png) · [卸载记录详情](docs/screenshots/15-history-uninstall-detail.png) · [排除后的更新列表](docs/screenshots/16-updates-excluded.png) · [启动前权限引导](docs/screenshots/00-permission-preflight.png)
+
+> v1.2.0 重新拍摄了 01、02、04、05、06、09、09a、12、17、18、19；其余未受本轮布局改动影响的页面（03、07、08、10、11、13、15、16、00）沿用 v1.1.0 夹具或真实权限引导页截图。
 
 ## 更新机制
 
@@ -98,14 +113,22 @@
 5. **记录**：写入 `history.json` 与逐条完整日志；重启后保留。
 6. **排除**：用户排除的应用仍在“我的应用”中显示为“已忽略”，但不会进入更新队列或计数；恢复后立即重新出现在可更新列表，无需重新扫描。
 
-### 5. 静默卸载
+### 5. 并发、暂停与退出（v1.2）
 
-- 确认后优先 `winget uninstall --id <包ID> --exact --silent --accept-source-agreements`；若 Winget 不可用、无映射或退出码非 0，则尝试应用自带的静默卸载命令。
+- **并发调度**：`BatchUpdateRunner.RunAsync` 使用固定数量的工作协程（`min(MaxConcurrency, 任务数)`）从共享请求队列领取任务，每个任务各自完成“解析 → 下载 → 校验 → 静默安装 → 历史”；`UpdateRunOptions.MaxConcurrency` 默认 5 并强制夹在 2–10 之间。下载与安装共用同一组槽位，`UpdateProgress.Index` 保持与所选任务一一对应，记录按原请求顺序返回。
+- **设置**：`settings.json → MaxParallelUpdates` 保存用户选择；旧配置缺失时默认 5，非法值（<2 或 >10）读取时回退 5。在设置页改变后，从下一次批量更新开始生效。
+- **暂停闸门**：`UpdatePauseGate` 是协作式暂停/继续信号。调度器在领取新任务前等待闸门；`RunOneAsync` 在开始、下载前、每个下载分块读取前、开始安装前、调用 Winget 前检查闸门。`DownloadService` 在每次读取响应流前等待暂停，所以暂停时字节不再增长、HTTP 连接保持，继续后从原流位置读取并继续 SHA-256 校验。
+- **安装期间暂停语义**：已经启动的 EXE/MSI 安装器或 Winget 进程不能被安全冻结；会先完成当前安装/失败，然后该工作协程不再领取新任务。UI 的暂停提示明确写出这一点。
+- **取消与退出**：`CancellationTokenSource` 取消后，等待暂停闸门的协程立即退出；正在下载的 `.part` 被清理；`ProcessRunner` 终止正在运行的安装器/Winget 进程树；已启动任务由 `RunOneAsync` 返回或记录为“已取消”，未开始的任务由 `RunAsync` 补齐为“已取消”并写入历史。`MainViewModel.CancelBatchForExit` 由 `MainWindow` 在窗口关闭/托盘退出时调用；批次收尾后触发 `ExitReady`，窗口以 `_allowClose` 正常关闭。
+
+### 6. 静默卸载
+
+- “我的应用”、应用详情与“可更新”列表都提供静默卸载入口；确认层位于主窗口层级，任何选项卡发起都会显示。确认后优先 `winget uninstall --id <包ID> --exact --silent --accept-source-agreements`；若 Winget 不可用、无映射或退出码非 0，则尝试应用自带的静默卸载命令。
 - 卸载命令来自 `QuietUninstallString`（原样使用；若为 msiexec 自动补 `/qn /norestart`），或由 `UninstallString` 推导：MSI 的 `/I{GUID}` 转为 `/X{GUID}` 并加 `/qn /norestart`；`uninsNNN.exe` 追加 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`；其余 EXE 在尚未带静默开关时追加 `/S`。每次卸载超时 10 分钟。
 - 成功、失败与取消都写入同一份历史（`Operation=Uninstall`），详情中显示“卸载前版本 / 操作结果 / 执行方式 / 操作日志”，CSV 导出含“操作类型”。
 - 卸载结果以卸载程序退出码为准；应用不强制删除残留目录，也不代替用户确认（确认层会明确提示不可撤销）。
 
-### 6. 权限与安全
+### 7. 权限与安全
 
 - 发布版使用普通权限入口（`asInvoker`）；`PreflightWindow` 在进入主界面前说明权限用途，点击“以管理员身份启动”后以 `runas` 重新启动自身，由标准 UAC 授权。所有更新/卸载/开机启动操作都在提权后的进程内运行。
 - 只有用户在设置中开启“开机自动启动”时，才注册一个当前用户登录计划任务（`/SC ONLOGON /RL HIGHEST`），避免登录时再次弹 UAC；不安装后台服务；管理员模式卸载时清理该任务。
@@ -115,14 +138,14 @@
 
 ## 版本管理
 
-- 当前版本：**1.1.0（build 2）**，发布日期 2026-12-26；上一版本 1.0.0（build 1）继续保留在 `release/`。
+- 当前版本：**1.2.0（build 3）**，发布日期 2026-12-26；1.1.0（build 2）与 1.0.0（build 1）继续保留在 `release/`。
 - 单一版本源：[version.txt](version.txt)。`Directory.Build.props` 读取它并写入程序集/文件/产品版本。
 - 人工版本历史：[CHANGELOG.md](CHANGELOG.md)（Keep a Changelog 风格 + 语义化版本）。
 - 发布脚本：[scripts/release.ps1](scripts/release.ps1)。它运行全部测试与实时冒烟检查、发布自包含单文件 EXE、编译 Inno Setup 中文安装包、把便携版复制进 `release/`，并刷新：
   - `AppButler-Setup-<version>.exe` + `.sha256`
   - `AppButler-<version>-portable.exe`
   - `RELEASE_NOTES.md`
-  - `latest.json`（`build` 递增；当前 `version=1.1.0`、`build=2`；`downloadUrl=null`、`selfUpdateConfigured=false`）
+  - `latest.json`（`build` 递增；当前 `version=1.2.0`、`build=3`；`downloadUrl=null`、`selfUpdateConfigured=false`）
   - `release-history.json`（保留每个版本）
   - `SHA256SUMS.txt`
 - 历史发布：
@@ -131,15 +154,16 @@
   |---|---:|---|---|
   | 1.0.0 | 1 | `26b01de3…c6cb382` | 首个可用版本（见 [1.0.0 安装包](release/AppButler-Setup-1.0.0.exe)） |
   | 1.1.0 | 2 | `97b40936…5d403e2f` | 版本差距排序、静默卸载、启动前权限引导、网页嗅探/DeepSeek、更新排除 |
+  | 1.2.0 | 3 | `d8de57a8…e4d4ca1` | 可更新列表卸载、并发 2–10（默认 5）、暂停/继续、跨选项卡、运行中正常退出 |
 
 - 下发新版本：
   ```powershell
-  # 1) 在 CHANGELOG.md 新增 "## [1.1.1] - YYYY-MM-DD" 章节
-  powershell -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Version 1.1.1
-  git add .; git commit -m "release: v1.1.1"; git tag -a v1.1.1 -m "AppButler v1.1.1"
+  # 1) 在 CHANGELOG.md 新增 "## [1.2.1] - YYYY-MM-DD" 章节
+  powershell -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Version 1.2.1
+  git add .; git commit -m "release: v1.2.1"; git tag -a v1.2.1 -m "AppButler v1.2.1"
   ```
   版本号必须严格高于 [version.txt](version.txt)，且更新日志必须有对应章节，否则脚本会拒绝发布。
-- 应用内自更新尚未配置公网托管地址；新版本目前通过新安装包覆盖安装，用户数据与历史保留。Inno 使用同一 AppId，本次已实测 1.0.0 → 1.1.0 原地升级与数据保留。
+- 应用内自更新尚未配置公网托管地址；新版本目前通过新安装包覆盖安装，用户数据与历史保留。Inno 使用同一 AppId；v1.1.0 → 1.2.0 原地升级与数据保留已实测（见验收记录），更早的 1.0.0 → 1.1.0 证据继续保留在 [upgrade-acceptance.json](docs/evidence/upgrade-acceptance.json)。
 
 ## 构建与测试
 
@@ -157,7 +181,7 @@
 ### 常用命令
 
 ```powershell
-# 核心单元/集成测试（35 项，离线可跑；FakeInstaller 自动发布为单文件）
+# 核心单元/集成测试（42 项，离线可跑；FakeInstaller 自动发布为单文件）
 powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1
 
 # 加实时来源冒烟（扫描本机 + 调 winget 与官网源，只检查、不安装任何应用）
@@ -176,8 +200,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-ui-fixture.ps1 -ResetDa
 .\.tools\dotnet\dotnet.exe publish .\src\AppButler\AppButler.csproj -c Release -r win-x64 `
   --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
   -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false `
-  -o .\dist\AppButler-1.1.0\win-x64
-$env:APPBUTLER_VERSION = '1.1.0'
+  -o .\dist\AppButler-1.2.0\win-x64
+$env:APPBUTLER_VERSION = '1.2.0'
 .\.tools\InnoSetup6\ISCC.exe .\installer\AppButler.iss
 ```
 
@@ -189,7 +213,7 @@ app-butler/
 │  ├─ AppButler.Core/          # 模型、注册表扫描、更新源、网页嗅探、DeepSeek、下载、安装、卸载、历史、计划任务
 │  └─ AppButler/               # WPF 应用：PreflightWindow、MainWindow、Views、ViewModels、Theme、UI 夹具
 ├─ tests/
-│  ├─ AppButler.Tests/         # 自建测试运行器 + loopback HTTP 测试服务器（35 个用例 + --live）
+│  ├─ AppButler.Tests/         # 自建测试运行器 + loopback HTTP 测试服务器（42 个用例 + --live）
 │  └─ Fixtures/FakeInstaller/  # 自包含单文件模拟安装器/卸载器；只在测试中使用
 ├─ installer/                  # Inno Setup 脚本、品牌位图、简体中文语言文件
 ├─ scripts/                    # 工具准备、测试、UI 夹具、发布脚本、素材生成
@@ -211,12 +235,12 @@ app-butler/
 
 | 验证项 | 结果 |
 |---|---|
-| 自动化测试 | **35 / 35 通过**；覆盖版本差距排序、静默卸载命令推导与真实进程回退、DPAPI、自定义源注册表、DeepSeek 客户端、规则/接地校验网页嗅探、更新检查网页源、安装包类型识别、Authenticode 验证、无摘要未签名中止等；见 [docs/evidence/test-results.json](docs/evidence/test-results.json) |
-| 实时更新源冒烟 | 扫描 **226** 个本机 Win32 应用；**62** 个可更新、**34** 个已是最新、**130** 个暂无来源；约 **3.1 秒**；官网直连命中 Git（2.40.1 → 2.56.1.2）与 VS Code（1.150.0 → 1.151.1）；见 [docs/evidence/live-check-detail.json](docs/evidence/live-check-detail.json) |
-| UI 验收（夹具模拟） | 概览/应用/详情/可更新/历史/设置与权限引导页全部实测：版本差距排序（Git 主版本第一）、选择 2 项更新、实时进度、1 成功 1 失败、每行静默卸载确认→进行中→完成并消失、历史出现卸载条目、排除“微信”后徽标 7→6 并在设置里恢复为 7、Bing 按钮、通过真实 HTTP 本地页面完成“某公司内部工具 1.0.0→1.2.0 网页嗅探”、AI 输入区、重启/最大化/还原 |
-| 启动前权限引导 | 以普通权限启动真实非夹具构建：先显示专属权限说明页（[截图](docs/screenshots/00-permission-preflight.png)），不进入主界面；退出按钮正常关闭。发布版嵌入清单已由 `mt.exe` 确认为 `asInvoker`，版本 1.1.0.0 |
-| 安装包验收 | 1.1.0 独立安装、重复安装、静默卸载退出码均 0；文件哈希与便携版一致；快捷方式/卸载项正确；卸载后安装目录/快捷方式/卸载项清理；用户数据 158 个文件及 `state.json`/`history.json` 哈希保持不变；见 [docs/evidence/installer-acceptance.json](docs/evidence/installer-acceptance.json) |
-| 版本升级验收 | 1.0.0 安装成功后覆盖安装 1.1.0：退出码 0，程序版本变为 1.1.0.0，卸载项显示 1.1.0，快捷方式保留，用户数据 158 个文件不变，随后卸载清理干净；见 [docs/evidence/upgrade-acceptance.json](docs/evidence/upgrade-acceptance.json) 与[上一版本](release/AppButler-Setup-1.0.0.exe) |
+| 自动化测试 | **42 / 42 通过**（v1.1 的 35 项全部保留，新增 7 项并发/暂停/取消用例）；覆盖版本差距排序、静默卸载、DPAPI、DeepSeek、网页嗅探、**暂停闸门、并发默认 5/限制 2/限制 10、设置 2–10 与非法值回退、下载暂停字节冻结、运行中/暂停中取消且未开始任务也记取消**等；见 [docs/evidence/test-results.json](docs/evidence/test-results.json) |
+| 实时更新源冒烟 | 本次 release 运行扫描 **217** 个本机 Win32 应用；**53** 个可更新、**34** 个已是最新、**130** 个暂无来源；约 **5.9 秒**；官网直连命中 Git（2.40.1 → 2.56.1.2）。本次 VS Code 官方更新接口出现 SSL 连接失败提示（已记入 `notices`，不影响冒烟通过），因此本轮可用数较上次低；见 [docs/evidence/live-check-detail.json](docs/evidence/live-check-detail.json) |
+| UI 验收（夹具模拟，v1.2.0） | 默认 **并发 5**：全选 7 项后同时 5 项进行（截图）；暂停后逐项变琥珀色“已暂停”，1.1 秒内进度不再变化；切到更新记录页仍可看到全局进度条/继续按钮/“查看进度”；继续后恢复；运行中继续后再关闭窗口：窗口正常退出，本轮 7 项落盘为 **5 成功、2 取消**。设置选“2 个”后 `settings.json → MaxParallelUpdates=2`，全选 7 项仅 2 项同时进行并最终 6 成功 1 失败；并发 2 运行中暂停后关闭：本轮 **2 成功、5 未开始取消**（另含 4 条预置历史）。可更新页“卸载”打开全局确认层并取消成功；v1.1 的网页嗅探、AI 设置、排除恢复等回归通过 |
+| 启动前权限引导 | 以普通权限启动真实非夹具构建：先显示专属权限说明页（[截图](docs/screenshots/00-permission-preflight.png)），不进入主界面；退出按钮正常关闭。v1.2.0 发布版嵌入清单已由 `mt.exe` 确认为 `asInvoker`，`FileVersion=1.2.0.0` |
+| 安装包验收 | 1.2.0 独立安装、重复安装、静默卸载退出码均 0；文件哈希与便携版一致；快捷方式/“应用管家 1.2.0”卸载项正确，随附新版使用说明（8,980 字节，含暂停/并发章节）；卸载后安装目录/快捷方式/卸载项清理；用户数据 171 个文件及 `state.json`/`history.json` 哈希保持不变；见 [docs/evidence/installer-acceptance.json](docs/evidence/installer-acceptance.json) |
+| 版本升级验收 | 1.1.0 安装成功后覆盖安装 1.2.0：退出码 0，程序版本变为 1.2.0.0，卸载项显示 1.2.0，快捷方式保留，用户数据 171 个文件不变，说明文档更新，随后卸载清理干净；见 [docs/evidence/upgrade-1.2.0-acceptance.json](docs/evidence/upgrade-1.2.0-acceptance.json) 与[1.1.0 安装包](release/AppButler-Setup-1.1.0.exe)。更早的 1.0.0 → 1.1.0 记录保留在 [upgrade-acceptance.json](docs/evidence/upgrade-acceptance.json) |
 | 真实应用未被改动 | 全程没有升级或卸载本机任何真实应用；真实下载/安装/历史在隔离测试夹具验证，网页嗅探 UI 通过本地 HTTP 测试页面验证 |
 
 ## 已知边界
@@ -228,16 +252,17 @@ app-butler/
 - **更新源覆盖**：仍以内置 4 个官网直连源 + Winget 官方清单为主；没有匹配项且未绑定官网页面/未成功嗅探的应用仍显示“暂无更新源”。不扫描 Microsoft Store/MSIX、驱动与未注册便携软件。
 - **Winget 回退**：清单缺失/不支持的类型/范围不一致时会回退 `winget upgrade`，其下载校验由 winget 完成；Winget 不可用时非官方直连应用无法更新。
 - **静默卸载覆盖**：取决于应用是否注册了可靠的 `QuietUninstallString`/`UninstallString` 或 Winget 是否支持卸载；不响应常见静默参数的卸载器可能失败或超时（失败会记录原因），部分卸载器有自己额外的确认机制。未对真实已安装应用执行卸载（避免擅自删除用户软件），真实子进程回退用 FakeInstaller 验证。
-- **安装结果以退出码为准**：更新成功按安装程序返回 0/3010/1641 记录；卸载成功按卸载程序返回 0/3010/1641 记录；不强制重启，也不保证清理应用遗留数据目录。更新/卸载过程中不能取消安装进程，退出应用会被阻止。
+- **并发、暂停与退出**：并发是任务级并行；已经启动的安装器或 Winget 无法安全冻结，暂停时它们会先完成当前安装；MSI 与 Winget 可能由 Windows 自身安装锁进一步串行。下载/安装期间退出是**取消**当前批次，会终止正在运行的安装器/Winget 进程树，可能使应用停留在未完成状态或留下临时文件；未完成/未开始任务不会在后台续跑。开启“关闭窗口时最小化到托盘”时，关闭按钮按既有设置隐藏到托盘，应从托盘菜单“退出应用管家”（托盘菜单本身未做 CUA 自动化点击，但代码走同一取消收尾路径）。并发安装时多个安装器之间的共享组件冲突风险由用户选择高并发时自行权衡。
+- **安装结果以退出码为准**：更新成功按安装程序返回 0/3010/1641 记录；卸载成功按卸载程序返回 0/3010/1641 记录；不强制重启，也不保证清理应用遗留数据目录。正常完成后不能撤销已执行的安装；退出时的取消不保证回滚已写入的安装步骤。
 - **自更新与签名**：没有公网托管的最新版清单，`latest.json` 的 `downloadUrl` 为 `null`；应用内不自更新。安装包和程序均无商业代码签名，分发时请附带 SHA-256。
-- **发布版启动**：安装的 1.1.0 最终 EXE 的哈希、版本与嵌入清单已验证；由于 CUA 对新安装路径的应用授权请求超时，没有单独在 UI 自动化中启动最终安装副本，而是用同一源码的普通权限构建验证了权限引导页，用夹具验证了提权后的全部页面。
+- **发布版启动**：安装的 1.2.0 最终 EXE 的哈希、版本与嵌入清单已验证；本轮没有单独在 UI 自动化中启动安装副本，而是用同源码的 UI 夹具（v1.2.0）验证全部界面行为和普通权限构建验证权限引导页。真实安装/升级/卸载验收使用 `/CURRENTUSER` 非提升会话，未覆盖管理员默认安装向导与真实 UAC 提权。
 
 ## 数据目录
 
 默认位于 `%LOCALAPPDATA%\AppButler`：
 
 ```text
-settings.json        # 自动检查、间隔、托盘、开机启动、排除键、AI 配置（Key 仅 DPAPI 密文）
+settings.json        # 自动检查、间隔、托盘、开机启动、并发数(2–10)、排除键、AI 配置（Key 仅 DPAPI 密文）
 state.json           # 最近一次扫描的应用与检查结果缓存
 history.json         # 更新与静默卸载历史（最多保留 1000 条）
 custom-sources.json  # 用户绑定的官网页面及最近一次嗅探结果/错误

@@ -1,219 +1,261 @@
 {
   "suite": "AppButler.Tests",
-  "version": "1.1.0",
-  "executedAt": "2026-12-26T14:08:08.0267619+08:00",
-  "total": 35,
-  "passed": 35,
+  "version": "1.2.0",
+  "executedAt": "2026-12-26T14:36:57.2286343+08:00",
+  "total": 42,
+  "passed": 42,
   "failed": 0,
   "results": [
     {
       "Name": "VersionComparer：真实版本号与预发布版本排序",
       "Passed": true,
-      "DurationMs": 27.2488,
+      "DurationMs": 26.9954,
       "Error": ""
     },
     {
       "Name": "VersionComparer：回退自然排序不抛异常",
       "Passed": true,
-      "DurationMs": 2.9728,
+      "DurationMs": 2.9844,
       "Error": ""
     },
     {
       "Name": "TextNormalizer：去掉版本、架构与非关键修饰",
       "Passed": true,
-      "DurationMs": 22.2185,
+      "DurationMs": 21.8711,
       "Error": ""
     },
     {
       "Name": "WingetTableParser：解析中英文、缺失可用版本与含双空格名称",
       "Passed": true,
-      "DurationMs": 5.1346,
+      "DurationMs": 5.2256,
       "Error": ""
     },
     {
       "Name": "WingetMatcher：按版本、包名与发布者正确关联",
       "Passed": true,
-      "DurationMs": 5.7021,
+      "DurationMs": 5.7648,
       "Error": ""
     },
     {
       "Name": "WingetManifestParser：解析全局/安装器开关、MSI 与嵌套列表",
       "Passed": true,
-      "DurationMs": 4.6707,
+      "DurationMs": 4.5059,
       "Error": ""
     },
     {
       "Name": "WingetPlanBuilder：不支持的类型与无静默参数的 exe 回退",
       "Passed": true,
-      "DurationMs": 0.0783,
+      "DurationMs": 0.078,
       "Error": ""
     },
     {
       "Name": "SettingsStore：默认值、持久化与非法间隔回退",
       "Passed": true,
-      "DurationMs": 39.6386,
+      "DurationMs": 36.6516,
       "Error": ""
     },
     {
       "Name": "HistoryStore：新增、更新、排序与重新加载",
       "Passed": true,
-      "DurationMs": 47.1153,
+      "DurationMs": 44.5898,
       "Error": ""
     },
     {
       "Name": "StateStore：应用与更新时间可往返序列化",
       "Passed": true,
-      "DurationMs": 105.1046,
+      "DurationMs": 102.2294,
       "Error": ""
     },
     {
       "Name": "UpdateCheckService：合并官网、Winget 与不可用源",
       "Passed": true,
-      "DurationMs": 10.9707,
+      "DurationMs": 10.7198,
       "Error": ""
     },
     {
       "Name": "UpdateCheckService：Winget 不可用时官网直连仍可工作",
       "Passed": true,
-      "DurationMs": 0.5541,
+      "DurationMs": 0.5817,
       "Error": ""
     },
     {
       "Name": "UpdatePlanResolver：官方方案优先、清单直连与 Winget 回退",
       "Passed": true,
-      "DurationMs": 66.495,
+      "DurationMs": 67.463,
       "Error": ""
     },
     {
       "Name": "DownloadService：进度、SHA-256 校验与缓存复用",
       "Passed": true,
-      "DurationMs": 22.4862,
+      "DurationMs": 22.0387,
       "Error": ""
     },
     {
       "Name": "DownloadService：错误摘要、404 与无残留 .part",
       "Passed": true,
-      "DurationMs": 7.6859,
+      "DurationMs": 7.9661,
       "Error": ""
     },
     {
       "Name": "BatchUpdateRunner：真实下载 → 校验 → 静默安装 → 历史记录（全流程）",
       "Passed": true,
-      "DurationMs": 1249.2994,
+      "DurationMs": 1199.7733,
       "Error": ""
     },
     {
       "Name": "BatchUpdateRunner：摘要不匹配时中止安装并记录失败",
       "Passed": true,
-      "DurationMs": 86.8781,
+      "DurationMs": 81.4792,
       "Error": ""
     },
     {
       "Name": "BatchUpdateRunner：Winget 回退路径成功与失败均入历史",
       "Passed": true,
-      "DurationMs": 23.3163,
+      "DurationMs": 19.3295,
       "Error": ""
     },
     {
       "Name": "BatchUpdateRunner：无管理员权限且非测试模式时拒绝静默安装",
       "Passed": true,
-      "DurationMs": 7.3832,
+      "DurationMs": 5.755,
       "Error": ""
     },
     {
       "Name": "RegistryAppScanner：扫描本机真实 Win32 应用并过滤更新项",
       "Passed": true,
-      "DurationMs": 68.247,
+      "DurationMs": 66.9883,
       "Error": ""
     },
     {
       "Name": "IconService：为真实应用提取并缓存 PNG 图标",
       "Passed": true,
-      "DurationMs": 22.5625,
+      "DurationMs": 17.9458,
       "Error": ""
     },
     {
       "Name": "VersionGap：按主版本、次版本、修订、构建的差距降序排序",
       "Passed": true,
-      "DurationMs": 5.0802,
+      "DurationMs": 4.4225,
       "Error": ""
     },
     {
       "Name": "AppIdentity：排除键跨版本稳定并区分发布者",
       "Passed": true,
-      "DurationMs": 0.1434,
+      "DurationMs": 0.1451,
       "Error": ""
     },
     {
       "Name": "SecretProtector：DPAPI 加密后可解密且不保存明文",
       "Passed": true,
-      "DurationMs": 5.0869,
+      "DurationMs": 4.1887,
       "Error": ""
     },
     {
       "Name": "CustomSourceRegistry：新增、覆盖、删除与持久化",
       "Passed": true,
-      "DurationMs": 28.9909,
+      "DurationMs": 22.38,
       "Error": ""
     },
     {
       "Name": "SettingsStore：排除列表与 DeepSeek 配置可持久化",
       "Passed": true,
-      "DurationMs": 10.8534,
+      "DurationMs": 6.6676,
       "Error": ""
     },
     {
       "Name": "DeepSeekClient：OpenAI 兼容请求、JSON 解析、鉴权与测试连接",
       "Passed": true,
-      "DurationMs": 26.56,
+      "DurationMs": 24.0893,
       "Error": ""
     },
     {
       "Name": "WebPageSniffer：规则解析版本、x64 安装包、过滤旧版/便携版/ARM",
       "Passed": true,
-      "DurationMs": 38.542,
+      "DurationMs": 35.9679,
       "Error": ""
     },
     {
       "Name": "WebPageSniffer：DeepSeek 结果需来自当前页面链接；拒绝幻觉 URL",
       "Passed": true,
-      "DurationMs": 8.0364,
+      "DurationMs": 6.8494,
       "Error": ""
     },
     {
       "Name": "UpdateCheckService：绑定官网页面后自动发现更新，失败时保留错误",
       "Passed": true,
-      "DurationMs": 25.4514,
+      "DurationMs": 20.152,
       "Error": ""
     },
     {
       "Name": "SilentUninstallCommandBuilder：MSI、QuietUninstallString、Inno 与 NSIS 参数",
       "Passed": true,
-      "DurationMs": 1.9448,
+      "DurationMs": 1.5962,
       "Error": ""
     },
     {
       "Name": "AppUninstallService：Winget 优先，失败后回退自带卸载器并记录历史",
       "Passed": true,
-      "DurationMs": 209.1653,
+      "DurationMs": 170.5644,
       "Error": ""
     },
     {
       "Name": "AppUninstallService：非零退出码与缺失卸载命令均失败入历史",
       "Passed": true,
-      "DurationMs": 161.0075,
+      "DurationMs": 147.5423,
       "Error": ""
     },
     {
       "Name": "安装包类型识别与数字签名验证（WinVerifyTrust）",
       "Passed": true,
-      "DurationMs": 196.3412,
+      "DurationMs": 189.7866,
       "Error": ""
     },
     {
       "Name": "BatchUpdateRunner：网页源无摘要且未签名时中止安装",
       "Passed": true,
-      "DurationMs": 235.2918,
+      "DurationMs": 194.5109,
+      "Error": ""
+    },
+    {
+      "Name": "UpdatePauseGate：暂停/继续等待与取消语义",
+      "Passed": true,
+      "DurationMs": 57.2672,
+      "Error": ""
+    },
+    {
+      "Name": "UpdateRunOptions：默认 5 并发并限制在 2–10",
+      "Passed": true,
+      "DurationMs": 0.0867,
+      "Error": ""
+    },
+    {
+      "Name": "SettingsStore：并发默认 5、保存后重载，非法值回退 5",
+      "Passed": true,
+      "DurationMs": 11.1141,
+      "Error": ""
+    },
+    {
+      "Name": "BatchUpdateRunner：默认 5 并发，可按设置限制为 2 或 10",
+      "Passed": true,
+      "DurationMs": 1432.2911,
+      "Error": ""
+    },
+    {
+      "Name": "BatchUpdateRunner：暂停不启动新任务，继续后全部完成",
+      "Passed": true,
+      "DurationMs": 694.2084,
+      "Error": ""
+    },
+    {
+      "Name": "DownloadService：暂停后字节不再增长，继续后完成并校验",
+      "Passed": true,
+      "DurationMs": 1709.7153,
+      "Error": ""
+    },
+    {
+      "Name": "BatchUpdateRunner：取消时停止当前任务，未开始任务也返回已取消记录",
+      "Passed": true,
+      "DurationMs": 165.4985,
       "Error": ""
     }
   ]
