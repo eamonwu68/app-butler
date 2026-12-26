@@ -52,6 +52,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1 -Live
 - 明细见 [evidence/live-check-detail.json](evidence/live-check-detail.json)、[evidence/live-check.json](evidence/live-check.json)、完整发布日志 [evidence/release-run.log](evidence/release-run.log)。
 
 > 该检查只查询版本与下载地址，不下载或安装任何应用。
+> 公开仓库中的 [evidence/live-check-detail.json](evidence/live-check-detail.json) 已移除本机真实已安装软件的名称、版本、Winget 标识、注册表路径与安装位置，仅保留聚合统计、阈值与官网直连示例；完整本机明细只保留在被 `.gitignore` 忽略的本地 `artifacts/` 中，未上传。
 
 ## 3. WPF 界面验收（v1.2.0 隔离夹具 + 前台 CUA）
 
@@ -123,8 +124,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\release.ps1
 
 ### 5.2 从 1.1.0 原地升级到 1.2.0
 
-- 先静默安装 [1.1.0 安装包](../release/AppButler-Setup-1.1.0.exe)：退出码 0，安装 EXE 哈希与 1.1.0 便携版一致。
-- 在相同目录覆盖安装 [1.2.0 安装包](../release/AppButler-Setup-1.2.0.exe)：退出码 0，安装 EXE 哈希与 1.2.0 便携版一致（`8ab4b353…c09f0fe0`），`FileVersion=1.2.0.0`，卸载项显示“应用管家 1.2.0”。
+- 先静默安装 [1.1.0 安装包](https://github.com/eamonwu68/app-butler/releases/download/v1.1.0/AppButler-Setup-1.1.0.exe)：退出码 0，安装 EXE 哈希与 1.1.0 便携版一致。
+- 在相同目录覆盖安装 [1.2.0 安装包](https://github.com/eamonwu68/app-butler/releases/download/v1.2.0/AppButler-Setup-1.2.0.exe)：退出码 0，安装 EXE 哈希与 1.2.0 便携版一致（`8ab4b353…c09f0fe0`），`FileVersion=1.2.0.0`，卸载项显示“应用管家 1.2.0”。
 - 开始菜单/桌面快捷方式保留；新 `使用说明.txt` 存在且为 8,980 字节（含 v1.2 章节）；用户数据文件数升级前后均为 171。
 - 运行 1.2.0 安装目录的 `unins000.exe /VERYSILENT`：退出码 0；安装目录、快捷方式、卸载项全部清除。
 

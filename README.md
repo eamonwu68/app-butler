@@ -3,7 +3,9 @@
 > 发现更新，把选择权留给你。  
 > Windows 本地桌面应用更新管理器 · **v1.2.0（build 3）**
 
-[![下载 v1.2.0 安装包](https://img.shields.io/badge/下载-AppButler--Setup--1.2.0.exe-17B978?style=for-the-badge)](release/AppButler-Setup-1.2.0.exe)
+[![下载 v1.2.0 安装包](https://img.shields.io/badge/下载-AppButler--Setup--1.2.0.exe-17B978?style=for-the-badge)](https://github.com/eamonwu68/app-butler/releases/download/v1.2.0/AppButler-Setup-1.2.0.exe)
+[![GitHub release](https://img.shields.io/github/v/release/eamonwu68/app-butler?style=for-the-badge&color=17B978)](https://github.com/eamonwu68/app-butler/releases/latest)
+[![GitHub repo](https://img.shields.io/badge/GitHub-eamonwu68%2Fapp--butler-14231E?style=for-the-badge&logo=github)](https://github.com/eamonwu68/app-butler)
 [![Windows](https://img.shields.io/badge/Windows-10%201809%2B%20x64-14231E?style=for-the-badge)](#直接使用)
 
 应用管家会自动发现电脑上已安装的 Win32 桌面应用，通过官网直连源、Winget 官方清单和用户绑定的官网页面核对版本，把可用更新按**版本差距**列出来；你只需要勾选想升级的应用，下载、SHA-256 校验、静默安装和更新记录全部自动完成。它也可以一键静默卸载任意已安装应用。v1.2 起批量更新默认**同时处理 5 个应用（可选 2–10）**，支持**暂停/继续**，更新期间可以**自由切换选项卡**并**正常关闭退出**。
@@ -16,17 +18,18 @@
 
 | 项目 | 内容 |
 |---|---|
-| 安装包（推荐分享给朋友） | [release/AppButler-Setup-1.2.0.exe](release/AppButler-Setup-1.2.0.exe) · 59.0 MB |
+| 安装包（推荐分享给朋友） | [AppButler-Setup-1.2.0.exe](https://github.com/eamonwu68/app-butler/releases/download/v1.2.0/AppButler-Setup-1.2.0.exe) · 59.0 MB（GitHub Releases） |
 | 安装包 SHA-256 | `d8de57a8a5788dca336da7d8baa077622929fe023ec677ae08faba2aae4d4ca1` |
-| 免安装便携版 | [release/AppButler-1.2.0-portable.exe](release/AppButler-1.2.0-portable.exe) · 63.6 MB |
+| 免安装便携版 | [AppButler-1.2.0-portable.exe](https://github.com/eamonwu68/app-butler/releases/download/v1.2.0/AppButler-1.2.0-portable.exe) · 63.6 MB（GitHub Releases） |
 | 便携版 SHA-256 | `8ab4b353dc285d3958896167d22b75a983e7fd479762800067463851c09f0fe0` |
 | 系统要求 | Windows 10 1809 及以上、x64；自包含单文件，无需安装 .NET |
 | 发布清单 | [release/latest.json](release/latest.json)、[release/release-history.json](release/release-history.json) |
-| 上一版本（保留） | [release/AppButler-Setup-1.1.0.exe](release/AppButler-Setup-1.1.0.exe)，历史记录见发布清单 |
+| 所有版本 / 校验值 | [GitHub Releases](https://github.com/eamonwu68/app-butler/releases) · [CHANGELOG.md](CHANGELOG.md) |
+| 上一版本（保留） | [AppButler-Setup-1.1.0.exe](https://github.com/eamonwu68/app-butler/releases/download/v1.1.0/AppButler-Setup-1.1.0.exe)，历史记录见发布清单 |
 
 **给朋友的话**
 
-1. 把 [AppButler-Setup-1.2.0.exe](release/AppButler-Setup-1.2.0.exe) 和上面的 SHA-256 一起发过去。对方可以这样核对：
+1. 把 [AppButler-Setup-1.2.0.exe](https://github.com/eamonwu68/app-butler/releases/download/v1.2.0/AppButler-Setup-1.2.0.exe) 和上面的 SHA-256 一起发过去（也可以直接在仓库的 Releases 页面下载）。对方可以这样核对：
    ```powershell
    Get-FileHash .\AppButler-Setup-1.2.0.exe -Algorithm SHA256
    ```
@@ -139,6 +142,7 @@
 ## 版本管理
 
 - 当前版本：**1.2.0（build 3）**，发布日期 2026-12-26；1.1.0（build 2）与 1.0.0（build 1）继续保留在 `release/`。
+- GitHub 托管：代码在 [eamonwu68/app-butler](https://github.com/eamonwu68/app-butler)，默认分支 `main`；三个发布版本均有独立的 annotated tag（`v1.0.0`、`v1.1.0`、`v1.2.0`）与 GitHub Release。Release 附件包含对应版本的安装包、便携版和校验值；安装包不打进 Git 历史。
 - 单一版本源：[version.txt](version.txt)。`Directory.Build.props` 读取它并写入程序集/文件/产品版本。
 - 人工版本历史：[CHANGELOG.md](CHANGELOG.md)（Keep a Changelog 风格 + 语义化版本）。
 - 发布脚本：[scripts/release.ps1](scripts/release.ps1)。它运行全部测试与实时冒烟检查、发布自包含单文件 EXE、编译 Inno Setup 中文安装包、把便携版复制进 `release/`，并刷新：
@@ -152,15 +156,17 @@
 
   | 版本 | build | 安装包 SHA-256 | 说明 |
   |---|---:|---|---|
-  | 1.0.0 | 1 | `26b01de3…c6cb382` | 首个可用版本（见 [1.0.0 安装包](release/AppButler-Setup-1.0.0.exe)） |
-  | 1.1.0 | 2 | `97b40936…5d403e2f` | 版本差距排序、静默卸载、启动前权限引导、网页嗅探/DeepSeek、更新排除 |
-  | 1.2.0 | 3 | `d8de57a8…e4d4ca1` | 可更新列表卸载、并发 2–10（默认 5）、暂停/继续、跨选项卡、运行中正常退出 |
+  | 1.0.0 | 1 | `26b01de3…c6cb382` | 首个可用版本（见 [GitHub Release v1.0.0](https://github.com/eamonwu68/app-butler/releases/tag/v1.0.0)） |
+  | 1.1.0 | 2 | `97b40936…5d403e2f` | 版本差距排序、静默卸载、启动前权限引导、网页嗅探/DeepSeek、更新排除（[GitHub Release v1.1.0](https://github.com/eamonwu68/app-butler/releases/tag/v1.1.0)） |
+  | 1.2.0 | 3 | `d8de57a8…e4d4ca1` | 可更新列表卸载、并发 2–10（默认 5）、暂停/继续、跨选项卡、运行中正常退出（[GitHub Release v1.2.0](https://github.com/eamonwu68/app-butler/releases/tag/v1.2.0)） |
 
 - 下发新版本：
   ```powershell
   # 1) 在 CHANGELOG.md 新增 "## [1.2.1] - YYYY-MM-DD" 章节
   powershell -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Version 1.2.1
   git add .; git commit -m "release: v1.2.1"; git tag -a v1.2.1 -m "AppButler v1.2.1"
+  git push origin main --follow-tags
+  # 再把 release/ 下的安装包、便携版与校验文件上传到对应 GitHub Release
   ```
   版本号必须严格高于 [version.txt](version.txt)，且更新日志必须有对应章节，否则脚本会拒绝发布。
 - 应用内自更新尚未配置公网托管地址；新版本目前通过新安装包覆盖安装，用户数据与历史保留。Inno 使用同一 AppId；v1.1.0 → 1.2.0 原地升级与数据保留已实测（见验收记录），更早的 1.0.0 → 1.1.0 证据继续保留在 [upgrade-acceptance.json](docs/evidence/upgrade-acceptance.json)。
@@ -240,7 +246,7 @@ app-butler/
 | UI 验收（夹具模拟，v1.2.0） | 默认 **并发 5**：全选 7 项后同时 5 项进行（截图）；暂停后逐项变琥珀色“已暂停”，1.1 秒内进度不再变化；切到更新记录页仍可看到全局进度条/继续按钮/“查看进度”；继续后恢复；运行中继续后再关闭窗口：窗口正常退出，本轮 7 项落盘为 **5 成功、2 取消**。设置选“2 个”后 `settings.json → MaxParallelUpdates=2`，全选 7 项仅 2 项同时进行并最终 6 成功 1 失败；并发 2 运行中暂停后关闭：本轮 **2 成功、5 未开始取消**（另含 4 条预置历史）。可更新页“卸载”打开全局确认层并取消成功；v1.1 的网页嗅探、AI 设置、排除恢复等回归通过 |
 | 启动前权限引导 | 以普通权限启动真实非夹具构建：先显示专属权限说明页（[截图](docs/screenshots/00-permission-preflight.png)），不进入主界面；退出按钮正常关闭。v1.2.0 发布版嵌入清单已由 `mt.exe` 确认为 `asInvoker`，`FileVersion=1.2.0.0` |
 | 安装包验收 | 1.2.0 独立安装、重复安装、静默卸载退出码均 0；文件哈希与便携版一致；快捷方式/“应用管家 1.2.0”卸载项正确，随附新版使用说明（8,980 字节，含暂停/并发章节）；卸载后安装目录/快捷方式/卸载项清理；用户数据 171 个文件及 `state.json`/`history.json` 哈希保持不变；见 [docs/evidence/installer-acceptance.json](docs/evidence/installer-acceptance.json) |
-| 版本升级验收 | 1.1.0 安装成功后覆盖安装 1.2.0：退出码 0，程序版本变为 1.2.0.0，卸载项显示 1.2.0，快捷方式保留，用户数据 171 个文件不变，说明文档更新，随后卸载清理干净；见 [docs/evidence/upgrade-1.2.0-acceptance.json](docs/evidence/upgrade-1.2.0-acceptance.json) 与[1.1.0 安装包](release/AppButler-Setup-1.1.0.exe)。更早的 1.0.0 → 1.1.0 记录保留在 [upgrade-acceptance.json](docs/evidence/upgrade-acceptance.json) |
+| 版本升级验收 | 1.1.0 安装成功后覆盖安装 1.2.0：退出码 0，程序版本变为 1.2.0.0，卸载项显示 1.2.0，快捷方式保留，用户数据 171 个文件不变，说明文档更新，随后卸载清理干净；见 [docs/evidence/upgrade-1.2.0-acceptance.json](docs/evidence/upgrade-1.2.0-acceptance.json) 与[1.1.0 安装包](https://github.com/eamonwu68/app-butler/releases/download/v1.1.0/AppButler-Setup-1.1.0.exe)。更早的 1.0.0 → 1.1.0 记录保留在 [upgrade-acceptance.json](docs/evidence/upgrade-acceptance.json) |
 | 真实应用未被改动 | 全程没有升级或卸载本机任何真实应用；真实下载/安装/历史在隔离测试夹具验证，网页嗅探 UI 通过本地 HTTP 测试页面验证 |
 
 ## 已知边界
