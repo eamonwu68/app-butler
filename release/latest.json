@@ -1,0 +1,23 @@
+{
+    "name":  "AppButler",
+    "displayName":  "应用管家",
+    "version":  "1.0.0",
+    "build":  1,
+    "channel":  "stable",
+    "releaseDate":  "2026-12-26",
+    "minimumWindows":  "Windows 10 1809 (x64)",
+    "architecture":  "x64",
+    "installer":  {
+                      "file":  "AppButler-Setup-1.0.0.exe",
+                      "bytes":  61808071,
+                      "sha256":  "26b01de3e7e40e0d12199998cd1523473669e0e082097934176459f98c6cb382"
+                  },
+    "portable":  {
+                     "file":  "AppButler-1.0.0-portable.exe",
+                     "bytes":  66644810,
+                     "sha256":  "104c1fb803c5b1f74ba869183e9fc5e8e2618fd853c249c31937686163917af4"
+                 },
+    "notes":  "RELEASE_NOTES.md",
+    "downloadUrl":  null,
+    "selfUpdateConfigured":  false
+}

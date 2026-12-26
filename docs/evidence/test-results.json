@@ -1,0 +1,136 @@
+{
+  "suite": "AppButler.Tests",
+  "version": "1.0.0",
+  "executedAt": "2026-12-26T13:41:37.3145597+08:00",
+  "total": 21,
+  "passed": 21,
+  "failed": 0,
+  "results": [
+    {
+      "Name": "VersionComparer：真实版本号与预发布版本排序",
+      "Passed": true,
+      "DurationMs": 26.3018,
+      "Error": ""
+    },
+    {
+      "Name": "VersionComparer：回退自然排序不抛异常",
+      "Passed": true,
+      "DurationMs": 3.013,
+      "Error": ""
+    },
+    {
+      "Name": "TextNormalizer：去掉版本、架构与非关键修饰",
+      "Passed": true,
+      "DurationMs": 20.9115,
+      "Error": ""
+    },
+    {
+      "Name": "WingetTableParser：解析中英文、缺失可用版本与含双空格名称",
+      "Passed": true,
+      "DurationMs": 5.1884,
+      "Error": ""
+    },
+    {
+      "Name": "WingetMatcher：按版本、包名与发布者正确关联",
+      "Passed": true,
+      "DurationMs": 5.5553,
+      "Error": ""
+    },
+    {
+      "Name": "WingetManifestParser：解析全局/安装器开关、MSI 与嵌套列表",
+      "Passed": true,
+      "DurationMs": 4.0224,
+      "Error": ""
+    },
+    {
+      "Name": "WingetPlanBuilder：不支持的类型与无静默参数的 exe 回退",
+      "Passed": true,
+      "DurationMs": 0.0755,
+      "Error": ""
+    },
+    {
+      "Name": "SettingsStore：默认值、持久化与非法间隔回退",
+      "Passed": true,
+      "DurationMs": 35.4537,
+      "Error": ""
+    },
+    {
+      "Name": "HistoryStore：新增、更新、排序与重新加载",
+      "Passed": true,
+      "DurationMs": 52.0161,
+      "Error": ""
+    },
+    {
+      "Name": "StateStore：应用与更新时间可往返序列化",
+      "Passed": true,
+      "DurationMs": 107.7229,
+      "Error": ""
+    },
+    {
+      "Name": "UpdateCheckService：合并官网、Winget 与不可用源",
+      "Passed": true,
+      "DurationMs": 10.1658,
+      "Error": ""
+    },
+    {
+      "Name": "UpdateCheckService：Winget 不可用时官网直连仍可工作",
+      "Passed": true,
+      "DurationMs": 0.5541,
+      "Error": ""
+    },
+    {
+      "Name": "UpdatePlanResolver：官方方案优先、清单直连与 Winget 回退",
+      "Passed": true,
+      "DurationMs": 63.899,
+      "Error": ""
+    },
+    {
+      "Name": "DownloadService：进度、SHA-256 校验与缓存复用",
+      "Passed": true,
+      "DurationMs": 27.0941,
+      "Error": ""
+    },
+    {
+      "Name": "DownloadService：错误摘要、404 与无残留 .part",
+      "Passed": true,
+      "DurationMs": 8.9133,
+      "Error": ""
+    },
+    {
+      "Name": "BatchUpdateRunner：真实下载 → 校验 → 静默安装 → 历史记录（全流程）",
+      "Passed": true,
+      "DurationMs": 1242.9212,
+      "Error": ""
+    },
+    {
+      "Name": "BatchUpdateRunner：摘要不匹配时中止安装并记录失败",
+      "Passed": true,
+      "DurationMs": 95.7708,
+      "Error": ""
+    },
+    {
+      "Name": "BatchUpdateRunner：Winget 回退路径成功与失败均入历史",
+      "Passed": true,
+      "DurationMs": 20.879,
+      "Error": ""
+    },
+    {
+      "Name": "BatchUpdateRunner：无管理员权限且非测试模式时拒绝静默安装",
+      "Passed": true,
+      "DurationMs": 5.6508,
+      "Error": ""
+    },
+    {
+      "Name": "RegistryAppScanner：扫描本机真实 Win32 应用并过滤更新项",
+      "Passed": true,
+      "DurationMs": 69.66,
+      "Error": ""
+    },
+    {
+      "Name": "IconService：为真实应用提取并缓存 PNG 图标",
+      "Passed": true,
+      "DurationMs": 20.9235,
+      "Error": ""
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+# Build outputs
+bin/
+obj/
+dist/
+artifacts/
+.tools/
+.vs/
+.idea/
+*.user
+*.suo
+
+# Release binaries are produced by scripts/release.ps1
+release/*.exe
+release/*.zip
+release/*.msi
+
+# Local / test data
+**/TestResults/
+*.log
+*.tmp
+*.part
+.DS_Store
+Thumbs.db
